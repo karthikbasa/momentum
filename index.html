@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operation: Waist Deletion 2.0</title>
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#1d2924;--muted:#68766f;--line:#e1e8e2;--green:#176b4b;--green2:#e4f2e9;--amber:#a56a19;--shadow:0 8px 28px rgba(28,50,38,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{max-width:1050px;margin:auto;padding:26px 18px 60px}.hero{background:linear-gradient(125deg,#153f30,#247454);color:#fff;border-radius:22px;padding:28px;box-shadow:var(--shadow);display:flex;justify-content:space-between;gap:20px;align-items:flex-end}.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.78;font-weight:700}.hero h1{font-size:clamp(27px,5vw,42px);line-height:1.08;margin:8px 0}.hero p{margin:0;color:#e0eee6}.hero-stat{text-align:right;min-width:145px}.hero-stat strong{display:block;font-size:32px;line-height:1.1}.hero-stat span{font-size:12px;color:#d5e7dc}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{border:1px solid var(--line);background:#fff;color:var(--muted);padding:9px 14px;border-radius:999px;cursor:pointer;font-weight:650}.tab.active{background:var(--green);color:#fff;border-color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:18px;box-shadow:var(--shadow)}.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-6{grid-column:span 6}.span-4{grid-column:span 4}.card h2{font-size:17px;margin:0 0 12px}.card h3{font-size:14px;margin:0 0 7px}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{background:#f7faf7;border:1px solid var(--line);border-radius:13px;padding:13px}.metric b{display:block;font-size:23px;line-height:1.25}.metric span{font-size:11px;color:var(--muted)}
+.progress{height:9px;background:#e8eee9;border-radius:99px;overflow:hidden}.progress>i{display:block;height:100%;background:#26865d;border-radius:99px;width:0;transition:width .2s}
+.dayrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dayrow input[type=date]{max-width:170px}.meal{border:1px solid var(--line);border-radius:13px;padding:13px;margin:10px 0}.meal-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.meal ul{padding-left:20px;margin:8px 0;color:#46534c}.meal li{margin:2px 0}.check{display:flex;align-items:flex-start;gap:9px;margin:7px 0}.check input{accent-color:var(--green);width:17px;height:17px;margin-top:3px}.pill{font-size:11px;padding:4px 8px;border-radius:99px;background:var(--green2);color:var(--green);font-weight:700}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid #ccd8cf;border-radius:9px;padding:9px 10px;max-width:100%}input[type=number]{width:115px}input[type=date]{padding:8px}textarea{width:100%;min-height:76px;resize:vertical}
+button.primary,button.secondary,button.danger{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}.primary{background:var(--green);color:#fff}.secondary{background:#edf3ee;color:var(--green)}.danger{background:#fbeceb;color:#9a3932}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:650}
+.daygrid{display:grid;grid-template-columns:repeat(10,1fr);gap:7px}.daydot{border:1px solid var(--line);background:#f8faf8;border-radius:9px;padding:9px 2px;text-align:center;cursor:pointer;font-weight:700;color:var(--muted)}.daydot.done{background:var(--green2);border-color:#a8d3b8;color:var(--green)}.daydot.current{outline:2px solid var(--green);outline-offset:1px}
+.hidden{display:none!important}.notice{background:#fff8e9;border:1px solid #f0dfb8;color:#77531c;padding:11px 13px;border-radius:12px;font-size:13px}.footer{margin-top:18px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:700px){.hero{align-items:flex-start;flex-direction:column}.hero-stat{text-align:left}.span-8,.span-6,.span-4{grid-column:span 12}.metrics{grid-template-columns:repeat(2,1fr)}.daygrid{grid-template-columns:repeat(6,1fr)}.wrap{padding:15px 12px 40px}}
+@media print{body{background:#fff}.wrap{max-width:none;padding:0}.hero{background:#fff;color:#111;box-shadow:none;border:1px solid #aaa}.hero p,.hero-stat span{color:#333}.tab,nav,.actions,.footer{display:none!important}.card{box-shadow:none;break-inside:avoid}.hidden{display:block!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+ <div><div class="eyebrow">Your private 30-day tracker</div><h1>Operation: Waist<br>Deletion 2.0</h1><p>Lose fat. Keep strength. Track the trend, not the noise.</p></div>
+ <div class="hero-stat"><strong id="heroDay">Day 1 / 30</strong><span id="heroDate">Challenge not started</span></div>
+</header>
+<nav>
+ <button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Meal & training plan</button>
+</nav>
+
+<section id="today">
+ <div class="grid">
+  <div class="card span-12">
+   <div class="dayrow"><div><h2 style="margin-bottom:2px">Daily check-in</h2><div class="small">Choose the date you're logging. Your entries are saved in this browser.</div></div><input id="logDate" type="date"></div>
+   <div class="metrics" style="margin-top:14px">
+    <div class="metric"><span>Daily calories guide</span><b>2,000–2,150</b><span>Estimated starting range</span></div>
+    <div class="metric"><span>Protein target</span><b>150–165g</b><span>Daily</span></div>
+    <div class="metric"><span>Steps target</span><b>8–10k</b><span>Build up gradually</span></div>
+    <div class="metric"><span>Sleep target</span><b>7–9h</b><span>Nightly</span></div>
+   </div>
+  </div>
+  <div class="card span-8">
+   <div class="dayrow"><h2>Today's habits</h2><span class="pill" id="habitCount">0 / 7 complete</span></div>
+   <div class="progress"><i id="habitBar"></i></div>
+   <div id="habits" style="margin-top:12px">
+    <label class="check"><input type="checkbox" data-habit="protein"> Hit my protein target</label>
+    <label class="check"><input type="checkbox" data-habit="calories"> Stayed within my calorie range</label>
+    <label class="check"><input type="checkbox" data-habit="workout"> Completed scheduled workout / recovery</label>
+    <label class="check"><input type="checkbox" data-habit="steps"> Hit my step goal</label>
+    <label class="check"><input type="checkbox" data-habit="water"> Hydrated consistently</label>
+    <label class="check"><input type="checkbox" data-habit="sleep"> Got 7–9 hours of sleep</label>
+    <label class="check"><input type="checkbox" data-habit="plan"> Followed my meal structure</label>
+   </div>
+  </div>
+  <div class="card span-4">
+   <h2>Quick numbers</h2>
+   <label class="small" for="weight">Morning weight (kg)</label><br><input id="weight" type="number" min="0" step=".1" placeholder="e.g. 82.7"><br><br>
+   <label class="small" for="steps">Steps</label><br><input id="steps" type="number" min="0" step="1" placeholder="e.g. 8500"><br><br>
+   <label class="small" for="sleep">Sleep (hours)</label><br><input id="sleep" type="number" min="0" max="24" step=".1" placeholder="e.g. 7.5"><br><br>
+   <label class="small" for="training">Training</label><br><select id="training"><option value="">Select</option><option>Upper body</option><option>Lower body</option><option>Walk / recovery</option><option>Rest day</option><option>Other</option></select>
+   <div class="actions"><button class="primary" id="saveDaily">Save today's log</button></div>
+   <div class="small" id="saveStatus" aria-live="polite"></div>
+  </div>
+  <div class="card span-12">
+   <h2>Notes</h2><textarea id="notes" placeholder="Energy, hunger, workout performance, anything worth remembering…"></textarea>
+  </div>
+ </div>
+</section>
+
+<section id="progress" class="hidden">
+ <div class="grid">
+  <div class="card span-12"><h2>30-day challenge</h2><div class="small" id="challengeRange">Set your start date in the plan tab.</div><div class="daygrid" id="dayGrid" style="margin-top:14px"></div></div>
+  <div class="card span-6"><h2>Weight trend</h2><div class="metrics"><div class="metric"><span>Starting weight</span><b id="startWeight">—</b></div><div class="metric"><span>Latest weight</span><b id="latestWeight">—</b></div></div><p class="small" id="weightChange">Log your morning weight to see your trend.</p></div>
+  <div class="card span-6"><h2>Waist measurements</h2><label class="small">Measurement date</label><br><input type="date" id="waistDate"><br><br><label class="small">Waist at navel (inches)</label><br><input type="number" id="waistValue" min="0" step=".1" placeholder="e.g. 36.5"><div class="actions"><button class="primary" id="saveWaist">Save measurement</button></div><div id="waistHistory" class="small" style="margin-top:12px"></div></div>
+  <div class="card span-12"><h2>Recent daily logs</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Weight</th><th>Steps</th><th>Sleep</th><th>Training</th><th>Habits</th></tr></thead><tbody id="logTable"><tr><td colspan="6" class="muted">No logs yet.</td></tr></tbody></table></div></div>
+ </div>
+</section>
+
+<section id="plan" class="hidden">
+ <div class="grid">
+  <div class="card span-12"><h2>Challenge setup</h2><label class="small" for="startDate">Day 1 start date</label><br><input type="date" id="startDate"><button class="secondary" id="saveStart" style="margin-left:6px">Save start date</button><p class="small">Your 30-day calendar is counted from this date. You can change it if you haven't started yet.</p></div>
+  <div class="card span-12"><h2>Daily meal plan</h2>
+   <div class="meal"><div class="meal-head"><h3>8:00 AM · Breakfast — protein oat pancakes</h3><span class="pill">Protein-rich</span></div><ul><li>60g rolled oats</li><li>1 whole egg + 4 egg whites</li><li>½ banana</li><li>100g plain Greek yogurt</li><li>75g strawberries + 50g blueberries</li><li>Cinnamon; black coffee</li></ul></div>
+   <div class="meal"><div class="meal-head"><h3>11:30 AM · Snack</h3></div><ul><li>30g almonds</li><li>1 medium apple</li></ul></div>
+   <div class="meal"><div class="meal-head"><h3>1:00 PM · Lunch</h3></div><ul><li>200g raw chicken breast (weigh before cooking)</li><li>1 cup cooked rice</li><li>200g mixed vegetables</li><li>1 tsp cooking oil</li></ul></div>
+   <div class="meal"><div class="meal-head"><h3>4:00 PM · Pre-workout</h3></div><ul><li>Black coffee + water</li><li>No compulsory snack; eat if genuinely hungry or if training energy needs it.</li></ul></div>
+   <div class="meal"><div class="meal-head"><h3>4:30–5:30 PM · Weight training</h3><p class="small">Scheduled training time</p></div></div>
+   <div class="meal"><div class="meal-head"><h3>6:00 PM · Post-workout</h3></div><ul><li>1 scoop Whole Truth Coffee Whey with water</li></ul></div>
+   <div class="meal"><div class="meal-head"><h3>8:00 PM · Dinner — choose one</h3></div><b>Option A · Chicken</b><ul><li>200g raw chicken breast</li><li>¾ cup cooked rice</li><li>200g vegetables</li><li>1 tsp cooking oil</li></ul><b>Option B · Eggs</b><ul><li>3 whole eggs + 5 egg whites</li><li>¾ cup cooked rice</li><li>200g vegetables</li><li>1 tsp cooking oil</li></ul></div>
+   <div class="notice">Measurement rule: oats and chicken are weighed before cooking. Rice is measured after cooking using the same standard measuring cup. Nutrition totals are estimates; check actual product labels and portions.</div>
+  </div>
+  <div class="card span-6"><h2>Weekly training split</h2><table><tbody><tr><td>Monday</td><td>Upper body</td></tr><tr><td>Tuesday</td><td>Lower body</td></tr><tr><td>Wednesday</td><td>Walking / recovery</td></tr><tr><td>Thursday</td><td>Upper body</td></tr><tr><td>Friday</td><td>Lower body</td></tr><tr><td>Saturday</td><td>Walking</td></tr><tr><td>Sunday</td><td>Rest</td></tr></tbody></table></div>
+  <div class="card span-6"><h2>Targets & reminders</h2><ul><li>Calories: initial guide 2,000–2,150 kcal/day</li><li>Protein: 150–165g/day</li><li>Fibre: 25–35g/day</li><li>Steps: gradually build towards 8,000–10,000/day</li><li>Sleep: 7–9 hours</li><li>Measure waist weekly, at the navel, under similar conditions</li></ul><div class="notice">Use weekly average weight and waist trend to assess progress. Don't overreact to day-to-day scale changes.</div></div>
+  <div class="card span-12"><h2>Your data</h2><p class="small">Your logs are stored locally in this browser on this device. They are not uploaded to an account or synced to other devices. Export a backup regularly.</p><div class="actions"><button class="secondary" id="export">Export backup (JSON)</button><label class="secondary" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">Import backup <input id="importFile" type="file" accept="application/json" style="display:none"></label><button class="danger" id="clearData">Clear all tracker data</button></div></div>
+ </div>
+</section>
+<div class="footer">Personal tracker · Data stays in this browser · Not medical advice</div>
+</div>
+<script>
+const KEY='waistDeletionTrackerV2';
+const blank=()=>({startDate:new Date().toISOString().slice(0,10),logs:{},waist:[]});
+let data=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));renderProgress();renderHeader()}
+function today(){return document.getElementById('logDate').value}
+function getLog(d){return data.logs[d]||{habits:{},weight:'',steps:'',sleep:'',training:'',notes:''}}
+function saveCurrent(){let d=today();if(!d)return;let l=getLog(d);document.querySelectorAll('[data-habit]').forEach(x=>l.habits[x.dataset.habit]=x.checked);l.weight=document.getElementById('weight').value;l.steps=document.getElementById('steps').value;l.sleep=document.getElementById('sleep').value;l.training=document.getElementById('training').value;l.notes=document.getElementById('notes').value;data.logs[d]=l;persist();document.getElementById('saveStatus').textContent='Saved on this device.'}
+function loadCurrent(){let l=getLog(today());document.querySelectorAll('[data-habit]').forEach(x=>x.checked=!!l.habits[x.dataset.habit]);['weight','steps','sleep','training','notes'].forEach(k=>document.getElementById(k).value=l[k]||'');updateHabits()}
+function updateHabits(){let n=[...document.querySelectorAll('[data-habit]')].filter(x=>x.checked).length;document.getElementById('habitCount').textContent=`${n} / 7 complete`;document.getElementById('habitBar').style.width=(n/7*100)+'%'}
+function dayNum(d){let a=new Date(data.startDate+'T00:00:00'),b=new Date(d+'T00:00:00');return Math.floor((b-a)/86400000)+1}
+function renderHeader(){let n=dayNum(today());document.getElementById('heroDay').textContent=n>=1&&n<=30?`Day ${n} / 30`:'Outside challenge';document.getElementById('heroDate').textContent=new Date(today()+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function renderProgress(){let grid=document.getElementById('dayGrid');if(!grid)return;grid.innerHTML='';for(let i=0;i<30;i++){let dt=new Date(data.startDate+'T00:00:00');dt.setDate(dt.getDate()+i);let key=dt.toISOString().slice(0,10),log=data.logs[key],done=log&&Object.values(log.habits||{}).filter(Boolean).length>=5;let b=document.createElement('button');b.className='daydot'+(done?' done':'')+(key===today()?' current':'');b.textContent=i+1;b.title=key+(done?' · 5+ habits completed':'');b.onclick=()=>{document.getElementById('logDate').value=key;loadCurrent();showTab('today')};grid.appendChild(b)}
+let dates=Object.keys(data.logs).sort(),weights=dates.filter(d=>data.logs[d].weight!==''&&Number.isFinite(+data.logs[d].weight));let first=weights.length?+data.logs[weights[0]].weight:null,last=weights.length?+data.logs[weights.at(-1)].weight:null;document.getElementById('startWeight').textContent=first===null?'—':first.toFixed(1)+' kg';document.getElementById('latestWeight').textContent=last===null?'—':last.toFixed(1)+' kg';document.getElementById('weightChange').textContent=first===null?'Log your morning weight to see your trend.':`Change since first logged weight: ${(last-first)>0?'+':''}${(last-first).toFixed(1)} kg`;
+document.getElementById('challengeRange').textContent=`${data.startDate} to ${(()=>{let d=new Date(data.startDate+'T00:00:00');d.setDate(d.getDate()+29);return d.toISOString().slice(0,10)})()}`;
+let rows=dates.slice(-10).reverse().map(d=>{let l=data.logs[d],n=Object.values(l.habits||{}).filter(Boolean).length;return `<tr><td>${d}</td><td>${l.weight?l.weight+' kg':'—'}</td><td>${l.steps||'—'}</td><td>${l.sleep?l.sleep+'h':'—'}</td><td>${l.training||'—'}</td><td>${n}/7</td></tr>`}).join('');document.getElementById('logTable').innerHTML=rows||'<tr><td colspan="6" class="muted">No logs yet.</td></tr>';
+document.getElementById('waistHistory').innerHTML=data.waist.length?data.waist.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`${x.date}: <b>${x.value}"</b>`).join('<br>'):'No waist measurements saved yet.'}
+function showTab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='progress')renderProgress()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.getElementById('logDate').value=new Date().toISOString().slice(0,10);document.getElementById('waistDate').value=new Date().toISOString().slice(0,10);document.getElementById('startDate').value=data.startDate;
+document.getElementById('logDate').onchange=()=>{loadCurrent();renderHeader()};
+document.querySelectorAll('[data-habit]').forEach(x=>x.onchange=updateHabits);
+document.getElementById('saveDaily').onclick=saveCurrent;
+document.getElementById('saveStart').onclick=()=>{data.startDate=document.getElementById('startDate').value||data.startDate;persist();alert('Challenge start date saved.')};
+document.getElementById('saveWaist').onclick=()=>{let date=document.getElementById('waistDate').value,value=Number(document.getElementById('waistValue').value);if(!date||!value){alert('Enter a date and waist measurement.');return}data.waist=data.waist.filter(x=>x.date!==date);data.waist.push({date,value});document.getElementById('waistValue').value='';persist()};
+document.getElementById('export').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='waist-deletion-backup.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importFile').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let incoming=JSON.parse(await f.text());if(!incoming.logs||!incoming.startDate)throw Error();data=incoming;persist();document.getElementById('startDate').value=data.startDate;loadCurrent();alert('Backup imported.')}catch(err){alert('That backup file could not be read.')}};
+document.getElementById('clearData').onclick=()=>{if(confirm('Delete all saved logs, measurements and challenge settings from this browser? This cannot be undone.')){data=blank();persist();document.getElementById('startDate').value=data.startDate;loadCurrent()}};
+loadCurrent();renderHeader();renderProgress();
+</script>
+</body></html>
