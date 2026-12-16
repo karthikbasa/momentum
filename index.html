@@ -24,8 +24,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 <body>
 <div class="wrap">
 <header class="hero">
- <div><div class="eyebrow">Your private 30-day tracker</div><h1>Operation: Waist<br>Deletion 2.0</h1><p>Lose fat. Keep strength. Track the trend, not the noise.</p></div>
- <div class="hero-stat"><strong id="heroDay">Day 1 / 30</strong><span id="heroDate">Challenge not started</span></div>
+ <div><div class="eyebrow">Your tracker through 31 January 2027</div><h1>Operation: Waist<br>Deletion 2.0</h1><p>Lose fat. Keep strength. Track the trend, not the noise.</p></div>
+ <div class="hero-stat"><strong id="heroDay">Day 1</strong><span id="heroDate">Challenge not started</span></div>
 </header>
 <nav>
  <button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Meal & training plan</button>
@@ -72,7 +72,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 
 <section id="progress" class="hidden">
  <div class="grid">
-  <div class="card span-12"><h2>30-day challenge</h2><div class="small" id="challengeRange">Set your start date in the plan tab.</div><div class="daygrid" id="dayGrid" style="margin-top:14px"></div></div>
+  <div class="card span-12"><h2>Challenge calendar · through 31 January 2027</h2><div class="small" id="challengeRange">Set your start date in the plan tab.</div><div class="daygrid" id="dayGrid" style="margin-top:14px"></div></div>
   <div class="card span-6"><h2>Weight trend</h2><div class="metrics"><div class="metric"><span>Starting weight</span><b id="startWeight">—</b></div><div class="metric"><span>Latest weight</span><b id="latestWeight">—</b></div></div><p class="small" id="weightChange">Log your morning weight to see your trend.</p></div>
   <div class="card span-6"><h2>Waist measurements</h2><label class="small">Measurement date</label><br><input type="date" id="waistDate"><br><br><label class="small">Waist at navel (inches)</label><br><input type="number" id="waistValue" min="0" step=".1" placeholder="e.g. 36.5"><div class="actions"><button class="primary" id="saveWaist">Save measurement</button></div><div id="waistHistory" class="small" style="margin-top:12px"></div></div>
   <div class="card span-12"><h2>Recent daily logs</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Weight</th><th>Steps</th><th>Sleep</th><th>Training</th><th>Habits</th></tr></thead><tbody id="logTable"><tr><td colspan="6" class="muted">No logs yet.</td></tr></tbody></table></div></div>
@@ -101,9 +101,9 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 </div>
 <script>
 const KEY='waistDeletionTrackerV2';
-const blank=()=>({startDate:new Date().toISOString().slice(0,10),logs:{},waist:[]});
+const blank=()=>({startDate:new Date().toISOString().slice(0,10),endDate:"2027-01-31",logs:{},waist:[]});
 let data=load();
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}}
+function load(){try{let d=JSON.parse(localStorage.getItem(KEY))||blank();if(!d.endDate)d.endDate='2027-01-31';return d}catch(e){return blank()}}
 function persist(){localStorage.setItem(KEY,JSON.stringify(data));renderProgress();renderHeader()}
 function today(){return document.getElementById('logDate').value}
 function getLog(d){return data.logs[d]||{habits:{},weight:'',steps:'',sleep:'',training:'',notes:''}}
@@ -111,10 +111,11 @@ function saveCurrent(){let d=today();if(!d)return;let l=getLog(d);document.query
 function loadCurrent(){let l=getLog(today());document.querySelectorAll('[data-habit]').forEach(x=>x.checked=!!l.habits[x.dataset.habit]);['weight','steps','sleep','training','notes'].forEach(k=>document.getElementById(k).value=l[k]||'');updateHabits()}
 function updateHabits(){let n=[...document.querySelectorAll('[data-habit]')].filter(x=>x.checked).length;document.getElementById('habitCount').textContent=`${n} / 7 complete`;document.getElementById('habitBar').style.width=(n/7*100)+'%'}
 function dayNum(d){let a=new Date(data.startDate+'T00:00:00'),b=new Date(d+'T00:00:00');return Math.floor((b-a)/86400000)+1}
-function renderHeader(){let n=dayNum(today());document.getElementById('heroDay').textContent=n>=1&&n<=30?`Day ${n} / 30`:'Outside challenge';document.getElementById('heroDate').textContent=new Date(today()+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
-function renderProgress(){let grid=document.getElementById('dayGrid');if(!grid)return;grid.innerHTML='';for(let i=0;i<30;i++){let dt=new Date(data.startDate+'T00:00:00');dt.setDate(dt.getDate()+i);let key=dt.toISOString().slice(0,10),log=data.logs[key],done=log&&Object.values(log.habits||{}).filter(Boolean).length>=5;let b=document.createElement('button');b.className='daydot'+(done?' done':'')+(key===today()?' current':'');b.textContent=i+1;b.title=key+(done?' · 5+ habits completed':'');b.onclick=()=>{document.getElementById('logDate').value=key;loadCurrent();showTab('today')};grid.appendChild(b)}
+function challengeDays(){let a=new Date(data.startDate+'T00:00:00'),b=new Date(data.endDate+'T00:00:00');return Math.max(1,Math.floor((b-a)/86400000)+1)}
+function renderHeader(){let n=dayNum(today());document.getElementById('heroDay').textContent=n>=1&&n<=challengeDays()?`Day ${n} / ${challengeDays()}`:'Outside challenge';document.getElementById('heroDate').textContent=new Date(today()+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function renderProgress(){let grid=document.getElementById('dayGrid');if(!grid)return;grid.innerHTML='';for(let i=0;i<challengeDays();i++){let dt=new Date(data.startDate+'T00:00:00');dt.setDate(dt.getDate()+i);let key=dt.toISOString().slice(0,10),log=data.logs[key],done=log&&Object.values(log.habits||{}).filter(Boolean).length>=5;let b=document.createElement('button');b.className='daydot'+(done?' done':'')+(key===today()?' current':'');b.textContent=i+1;b.title=key+(done?' · 5+ habits completed':'');b.onclick=()=>{document.getElementById('logDate').value=key;loadCurrent();showTab('today')};grid.appendChild(b)}
 let dates=Object.keys(data.logs).sort(),weights=dates.filter(d=>data.logs[d].weight!==''&&Number.isFinite(+data.logs[d].weight));let first=weights.length?+data.logs[weights[0]].weight:null,last=weights.length?+data.logs[weights.at(-1)].weight:null;document.getElementById('startWeight').textContent=first===null?'—':first.toFixed(1)+' kg';document.getElementById('latestWeight').textContent=last===null?'—':last.toFixed(1)+' kg';document.getElementById('weightChange').textContent=first===null?'Log your morning weight to see your trend.':`Change since first logged weight: ${(last-first)>0?'+':''}${(last-first).toFixed(1)} kg`;
-document.getElementById('challengeRange').textContent=`${data.startDate} to ${(()=>{let d=new Date(data.startDate+'T00:00:00');d.setDate(d.getDate()+29);return d.toISOString().slice(0,10)})()}`;
+document.getElementById('challengeRange').textContent=`${data.startDate} to ${data.endDate} · ${challengeDays()} days`;
 let rows=dates.slice(-10).reverse().map(d=>{let l=data.logs[d],n=Object.values(l.habits||{}).filter(Boolean).length;return `<tr><td>${d}</td><td>${l.weight?l.weight+' kg':'—'}</td><td>${l.steps||'—'}</td><td>${l.sleep?l.sleep+'h':'—'}</td><td>${l.training||'—'}</td><td>${n}/7</td></tr>`}).join('');document.getElementById('logTable').innerHTML=rows||'<tr><td colspan="6" class="muted">No logs yet.</td></tr>';
 document.getElementById('waistHistory').innerHTML=data.waist.length?data.waist.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`${x.date}: <b>${x.value}"</b>`).join('<br>'):'No waist measurements saved yet.'}
 function showTab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='progress')renderProgress()}
@@ -123,7 +124,7 @@ document.getElementById('logDate').value=new Date().toISOString().slice(0,10);do
 document.getElementById('logDate').onchange=()=>{loadCurrent();renderHeader()};
 document.querySelectorAll('[data-habit]').forEach(x=>x.onchange=updateHabits);
 document.getElementById('saveDaily').onclick=saveCurrent;
-document.getElementById('saveStart').onclick=()=>{data.startDate=document.getElementById('startDate').value||data.startDate;persist();alert('Challenge start date saved.')};
+document.getElementById('saveStart').onclick=()=>{data.startDate=document.getElementById('startDate').value||data.startDate;data.endDate='2027-01-31';persist();alert('Challenge start date saved.')};
 document.getElementById('saveWaist').onclick=()=>{let date=document.getElementById('waistDate').value,value=Number(document.getElementById('waistValue').value);if(!date||!value){alert('Enter a date and waist measurement.');return}data.waist=data.waist.filter(x=>x.date!==date);data.waist.push({date,value});document.getElementById('waistValue').value='';persist()};
 document.getElementById('export').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='waist-deletion-backup.json';a.click();URL.revokeObjectURL(a.href)};
 document.getElementById('importFile').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let incoming=JSON.parse(await f.text());if(!incoming.logs||!incoming.startDate)throw Error();data=incoming;persist();document.getElementById('startDate').value=data.startDate;loadCurrent();alert('Backup imported.')}catch(err){alert('That backup file could not be read.')}};
