@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Momentum · RLS Security Test</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#17202a;background:#f5f7f8}
+body{max-width:900px;margin:32px auto;padding:0 18px;line-height:1.5}
+header,.panel{background:#fff;border:1px solid #e2e7e9;border-radius:14px;padding:20px;margin:14px 0}
+h1{margin:0 0 4px;font-size:26px} h2{font-size:18px;margin:0 0 12px}
+.muted{color:#62717a;font-size:14px}
+label{display:block;font-weight:600;margin:12px 0 5px}
+input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd5da;border-radius:8px;font:inherit}
+button{border:0;border-radius:8px;padding:10px 14px;margin:8px 6px 0 0;background:#17202a;color:white;font:inherit;cursor:pointer}
+button.secondary{background:#e9eef0;color:#17202a}
+button:disabled{opacity:.5;cursor:not-allowed}
+.status{padding:10px;border-radius:8px;background:#eef2f4;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pass{color:#176b43}.fail{color:#a32c2c}.warn{color:#805600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;border-radius:8px;font-size:13px}
+#tests li{margin:8px 0}
+.small{font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>MOMENTUM</h1>
+  <div><strong>RLS security test</strong> · temporary test utility</div>
+  <p class="muted">This page uses your Supabase project directly from your browser. It uses only the publishable key and your signed-in session. It does not use or request a service-role key.</p>
+</header>
+
+<section class="panel">
+  <h2>1. Connect and sign in</h2>
+  <label for="projectUrl">Supabase project URL</label>
+  <input id="projectUrl" value="https://qdjzeadpkltglhspekpi.supabase.co">
+  <label for="publishableKey">Supabase publishable key</label>
+  <input id="publishableKey" type="password" autocomplete="off" placeholder="Paste the sb_publishable_… key">
+  <button id="connect">Connect</button>
+  <button id="login" class="secondary" disabled>Sign in with Google</button>
+  <button id="logout" class="secondary" disabled>Sign out</button>
+  <div id="authStatus" class="status">Not connected.</div>
+</section>
+
+<section class="panel">
+  <h2>2. Cross-account test setup</h2>
+  <p class="muted">Run the test once while signed in as Account A, then sign out and repeat as Account B. To test direct access to a specific record, paste the record UUID created by the other account.</p>
+  <label for="otherProgramId">Other account's program UUID (optional)</label>
+  <input id="otherProgramId" placeholder="Paste the other account's test program UUID">
+  <label for="otherMealId">Other account's meal UUID (optional)</label>
+  <input id="otherMealId" placeholder="Paste the other account's test meal UUID">
+  <button id="run" disabled>Run security tests</button>
+  <button id="create" class="secondary" disabled>Create my temporary test records</button>
+  <div id="recordStatus" class="status">No test records created yet.</div>
+</section>
+
+<section class="panel">
+  <h2>3. Results</h2>
+  <ol id="tests"><li class="muted">Tests have not been run.</li></ol>
+  <pre id="details">Detailed results will appear here.</pre>
+</section>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let client = null, user = null, ownProgramId = null, ownMealId = null, ownPlanId = null;
+  const results = [];
+  const say = (id, msg) => { $(id).textContent = msg; };
+  function add(name, ok, detail) {
+    results.push({name, ok, detail});
+    const skipped = ok === 'skip';
+    const li = document.createElement('li');
+    li.className = skipped ? 'warn' : (ok ? 'pass' : 'fail');
+    li.textContent = (skipped ? 'SKIP — ' : (ok ? 'PASS — ' : 'FAIL — ')) + name + (detail ? ' · ' + detail : '');
+    $('tests').appendChild(li);
+    $('details').textContent = results.map(r => `${r.ok==='skip'?'SKIP':(r.ok?'PASS':'FAIL')} | ${r.name}\n${r.detail||''}`).join('\n\n');
+  }
+  function refreshButtons() {
+    const signed = !!user;
+    $('login').disabled = !client || signed;
+    $('logout').disabled = !signed;
+    $('run').disabled = !signed;
+    $('create').disabled = !signed;
+  }
+  async function updateAuth() {
+    if (!client) return;
+    const {data:{session}} = await client.auth.getSession();
+    user = session?.user || null;
+    say('authStatus', user ? `Signed in: ${user.email || user.id}\nUser ID: ${user.id}` : 'Connected. Not signed in.');
+    refreshButtons();
+  }
+  $('connect').onclick = async () => {
+    try {
+      const url = $('projectUrl').value.trim();
+      const key = $('publishableKey').value.trim();
+      if (!url || !key) throw new Error('Enter the project URL and publishable key.');
+      client = window.supabase.createClient(url, key, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      await updateAuth();
+      client.auth.onAuthStateChange((_event, session) => {
+        user = session?.user || null;
+        say('authStatus', user ? `Signed in: ${user.email || user.id}\nUser ID: ${user.id}` : 'Connected. Not signed in.');
+        refreshButtons();
+      });
+    } catch(e) { say('authStatus', e.message); }
+  };
+  $('login').onclick = async () => {
+    try {
+      const {error} = await client.auth.signInWithOAuth({
+        provider:'google',
+        options:{redirectTo:location.href}
+      });
+      if (error) throw error;
+    } catch(e) { say('authStatus', e.message); }
+  };
+  $('logout').onclick = async () => {
+    const {error} = await client.auth.signOut();
+    say('authStatus', error ? error.message : 'Signed out.');
+    await updateAuth();
+  };
+
+  $('create').onclick = async () => {
+    say('recordStatus','Creating temporary records…');
+    try {
+      const {data:p,error:pe} = await client.from('programs').insert({
+        name:'Momentum RLS test — temporary',
+        status:'draft',
+        primary_goal:'security_test'
+      }).select('id').single();
+      if(pe) throw pe;
+      ownProgramId = p.id;
+      const {data:n,error:ne} = await client.from('nutrition_plans').insert({
+        program_id:ownProgramId,name:'Temporary RLS test plan'
+      }).select('id').single();
+      if(ne) throw ne;
+      ownPlanId = n.id;
+      const {data:m,error:me} = await client.from('meals').insert({
+        program_id:ownProgramId,nutrition_plan_id:ownPlanId,
+        name:'Temporary RLS test meal',meal_type:'test'
+      }).select('id').single();
+      if(me) throw me;
+      ownMealId = m.id;
+      say('recordStatus',`Created temporary records for ${user.email || user.id}\nProgram UUID: ${ownProgramId}\nNutrition plan UUID: ${ownPlanId}\nMeal UUID: ${ownMealId}\n\nKeep these IDs for the second account's cross-account tests. Delete the test records from this page when finished.`);
+    } catch(e) {
+      say('recordStatus',`Creation stopped: ${e.message || JSON.stringify(e)}\nIf a partial program was created, delete it from Supabase after testing.`);
+    }
+  };
+
+  $('run').onclick = async () => {
+    $('tests').innerHTML = '';
+    $('details').textContent = '';
+    results.length = 0;
+    const uid = user.id;
+    // Own profile read
+    {
+      const {data,error} = await client.from('profiles').select('id').eq('id',uid).maybeSingle();
+      add('Read own profile',!error && data?.id===uid,error?.message || (data?'Own profile returned':'No profile row found'));
+    }
+    // Own program read
+    {
+      const {data,error} = await client.from('programs').select('id').eq('owner_id',uid).limit(1);
+      add('Read own programs',!error,error?.message || `Returned ${data?.length ?? 0} row(s)`);
+    }
+    // Forged owner_id insert should fail
+    {
+      const fakeOwner = '00000000-0000-4000-8000-000000000001';
+      const {data,error} = await client.from('programs').insert({
+        owner_id:fakeOwner,name:'Forged ownership test',status:'draft'
+      }).select('id');
+      if(data?.length) await client.from('programs').delete().eq('id',data[0].id);
+      add('Reject forged owner_id on program insert',!!error, error?.message || 'Insert unexpectedly succeeded');
+    }
+    // Foreign record reads should return no rows
+    const otherProgram = $('otherProgramId').value.trim();
+    if(otherProgram) {
+      const {data,error} = await client.from('programs').select('id').eq('id',otherProgram);
+      add('Cannot read other account program by UUID',!error && (data?.length||0)===0,error?.message || `Rows returned: ${data?.length ?? 0}`);
+      const {data:upd,error:ue} = await client.from('programs').update({name:'UNAUTHORIZED CHANGE'}).eq('id',otherProgram).select('id');
+      add('Cannot update other account program',!ue && (upd?.length||0)===0,ue?.message || `Rows updated: ${upd?.length ?? 0}`);
+    } else {
+      add('Cross-account program read/update','skip','Add the other account program UUID and run again');
+    }
+    const otherMeal = $('otherMealId').value.trim();
+    if(otherMeal) {
+      const {data,error} = await client.from('meals').select('id').eq('id',otherMeal);
+      add('Cannot read other account meal by UUID',!error && (data?.length||0)===0,error?.message || `Rows returned: ${data?.length ?? 0}`);
+      const {data:upd,error:ue} = await client.from('meals').update({name:'UNAUTHORIZED CHANGE'}).eq('id',otherMeal).select('id');
+      add('Cannot update other account meal',!ue && (upd?.length||0)===0,ue?.message || `Rows updated: ${upd?.length ?? 0}`);
+    } else {
+      add('Cross-account meal read/update','skip','Add the other account meal UUID and run again');
+    }
+    // Attempt to update a global template (use a known active row)
+    {
+      const {data:templates,error} = await client.from('nutrition_plan_templates').select('id').eq('is_active',true).limit(1);
+      if(error) add('Read active nutrition templates',false,error.message);
+      else if(!templates?.length) add('Template update blocked','skip','No active template row exists yet; add a template first');
+      else {
+        const {data,error:ue} = await client.from('nutrition_plan_templates').update({name:'UNAUTHORIZED TEMPLATE CHANGE'}).eq('id',templates[0].id).select('id');
+        add('Cannot update global nutrition template',!!ue && (data?.length||0)===0,ue?.message || `Rows updated: ${data?.length ?? 0}`);
+      }
+    }
+    add('Composite ownership constraints','manual','Try creating a meal using your own program_id but the other account’s nutrition_plan_id, or an exercise using a workout_day_id from the other account. Both must fail.');
+    say('recordStatus','Tests complete. Review results below. Temporary records are not automatically deleted.');
+  };
+
+  // Cleanup owned test program and all cascaded records
+  const cleanup = document.createElement('button');
+  cleanup.textContent = 'Delete my temporary test program';
+  cleanup.className = 'secondary';
+  cleanup.onclick = async () => {
+    if(!ownProgramId) return say('recordStatus','No temporary program ID is known in this browser session.');
+    if(!confirm('Delete your temporary test program and its child records?')) return;
+    const {error} = await client.from('programs').delete().eq('id',ownProgramId);
+    say('recordStatus',error ? `Cleanup failed: ${error.message}` : 'Temporary test program and cascading child records deleted.');
+    if(!error) { ownProgramId=null; ownPlanId=null; ownMealId=null; }
+  };
+  $('recordStatus').after(cleanup);
+})();
+</script>
+</body>
+</html>
