@@ -101,9 +101,20 @@ Object.values(d.logs).forEach(l=>{if(!l.programId)l.programId=d.activeProgramId}
 let data=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));let syncing=false;
 const active=()=>data.programs.find(p=>p.id===data.activeProgramId)||data.programs[0];
 function persistLocal(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}
-function jsonp(action){return new Promise((resolve,reject)=>{let cb='cb_'+Date.now()+'_'+Math.floor(Math.random()*1e6),s=document.createElement('script'),timer=setTimeout(()=>{cleanup();reject(Error('Google Sheet request timed out. Check that you are signed into the owner Google account.'))},15000);function cleanup(){clearTimeout(timer);delete window[cb];s.remove()}window[cb]=v=>{cleanup();v&&v.ok?resolve(v):reject(Error(v?.error||'Google Sheet request failed'))};s.onerror=()=>{cleanup();reject(Error('Could not reach Google Sheets.'))};s.src=ENDPOINT+'?action='+encodeURIComponent(action)+'&callback='+cb+'&t='+Date.now();document.body.appendChild(s)})}
+function jsonp(action, payload){return new Promise((resolve,reject)=>{let cb='cb_'+Date.now()+'_'+Math.floor(Math.random()*1e6),s=document.createElement('script'),timer=setTimeout(()=>{cleanup();reject(Error('Google Sheet request timed out. Check that you are signed into the owner Google account.'))},20000);function cleanup(){clearTimeout(timer);delete window[cb];s.remove()}window[cb]=v=>{cleanup();v&&v.ok?resolve(v):reject(Error(v?.error||'Google Sheet request failed'))};s.onerror=()=>{cleanup();reject(Error('Could not reach Google Sheets. Check that you are signed into the owner Google account.'))};let q='?action='+encodeURIComponent(action)+'&callback='+cb+'&t='+Date.now();if(payload!==undefined)q+='&payload='+encodeURIComponent(JSON.stringify(payload));s.src=ENDPOINT+q;document.body.appendChild(s)})}
 async function syncLoad(){setSync('Connecting…');try{let r=await jsonp('load');if(r.data&&r.data.programs&&r.data.programs.length){data=normalize(r.data)}else if(r.data&&Object.keys(r.data.logs||{}).length===0&&!(r.data.programs||[]).length){/* server has no program data yet; retain local program and seed it */}persistLocal();setSync('Google Sheet connected');if(!r.data.programs||!r.data.programs.length)await syncSave();}catch(e){setSync('Offline · local backup active');console.warn(e)}}
-async function syncSave(){if(syncing)return;syncing=true;setSync('Saving to Google Sheet…');try{let res=await fetch(ENDPOINT,{method:'POST',mode:'no-cors',credentials:'include',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',data})});persistLocal();setSync('Save sent · refresh to confirm sync');document.getElementById('dataStatus').textContent='Save request sent. Verify by refreshing or opening the tracker on another device.'}catch(e){setSync('Could not sync · saved on this device');console.error(e)}finally{syncing=false}}
+async function syncSave(){if(syncing)return;syncing=true;setSync('Saving to Google Sheet…');try{
+  // Use small JSONP GET batches: avoids cross-origin POST/CORS and gives an explicit server acknowledgement.
+  const jobs=[];
+  for(const p of data.programs||[]) jobs.push({kind:'programs',items:[p]});
+  const logEntries=Object.entries(data.logs||{}).map(([date,l])=>({date,...l}));
+  for(let i=0;i<logEntries.length;i+=4) jobs.push({kind:'logs',items:logEntries.slice(i,i+4)});
+  const waistEntries=data.waist||[];
+  for(let i=0;i<waistEntries.length;i+=8) jobs.push({kind:'waist',items:waistEntries.slice(i,i+8)});
+  jobs.push({kind:'settings',items:[{activeProgramId:data.activeProgramId||''}]});
+  for(const job of jobs) await jsonp('saveBatch',job);
+  persistLocal();setSync('Google Sheet synced ✓');document.getElementById('dataStatus').textContent='Cloud save confirmed by Google Sheets.';
+}catch(e){setSync('Could not sync · saved on this device');document.getElementById('dataStatus').textContent='Cloud save failed: '+e.message;console.error(e)}finally{syncing=false}}
 function setSync(s){document.getElementById('syncStatus').textContent=s}
 function currentLog(d){let l=data.logs[d];if(!l||l.programId!==active().id)return {programId:active().id,habits:{},weight:'',steps:'',sleep:'',training:'',notes:''};return l}
 function logDate(){return document.getElementById('logDate').value}
