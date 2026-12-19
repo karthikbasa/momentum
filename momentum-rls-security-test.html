@@ -106,12 +106,21 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
   };
   $('login').onclick = async () => {
     try {
-      const {error} = await client.auth.signInWithOAuth({
-        provider:'google',
-        options:{redirectTo:location.href}
+      if (!client) throw new Error('Connect to Supabase first.');
+      say('authStatus', 'Starting Google sign-in…');
+      const redirectTo = location.origin + location.pathname;
+      const {data, error} = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: true }
       });
       if (error) throw error;
-    } catch(e) { say('authStatus', e.message); }
+      if (!data?.url) throw new Error('Supabase did not return a Google authorization URL. Check the Google provider configuration in Supabase.');
+      // Navigate explicitly; do not rely on the SDK's implicit redirect.
+      location.assign(data.url);
+    } catch(e) {
+      say('authStatus', `Google sign-in could not start: ${e.message || e}`);
+      refreshButtons();
+    }
   };
   $('logout').onclick = async () => {
     const {error} = await client.auth.signOut();
