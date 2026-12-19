@@ -49,6 +49,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
   <input id="otherProgramId" placeholder="Paste the other account's test program UUID">
   <label for="otherMealId">Other account's meal UUID (optional)</label>
   <input id="otherMealId" placeholder="Paste the other account's test meal UUID">
+  <label for="otherNutritionPlanId">Other account's nutrition plan UUID (for composite ownership test)</label>
+  <input id="otherNutritionPlanId" placeholder="Paste the other account's nutrition plan UUID">
   <button id="run" disabled>Run security tests</button>
   <button id="create" class="secondary" disabled>Create my temporary test records</button>
   <div id="recordStatus" class="status">No test records created yet.</div>
@@ -209,7 +211,32 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
         add('Cannot update global nutrition template',!!ue && (data?.length||0)===0,ue?.message || `Rows updated: ${data?.length ?? 0}`);
       }
     }
-    add('Composite ownership constraints','manual','Try creating a meal using your own program_id but the other account’s nutrition_plan_id, or an exercise using a workout_day_id from the other account. Both must fail.');
+    // Execute composite ownership test: current user's program + other user's nutrition plan.
+    const otherNutritionPlan = $('otherNutritionPlanId').value.trim();
+    if (otherNutritionPlan) {
+      const {data: ownPrograms, error: ownProgramsError} = await client
+        .from('programs').select('id').eq('owner_id', uid).order('created_at', {ascending:false}).limit(1);
+      if (ownProgramsError) {
+        add('Composite ownership: reject foreign nutrition plan', false, `Could not find own program: ${ownProgramsError.message}`);
+      } else if (!ownPrograms?.length) {
+        add('Composite ownership: reject foreign nutrition plan', 'skip', 'No program owned by this account exists. Create temporary test records first.');
+      } else {
+        const attempted = await client.from('meals').insert({
+          program_id: ownPrograms[0].id,
+          nutrition_plan_id: otherNutritionPlan,
+          name: 'Momentum composite ownership attack test'
+        }).select('id');
+        if (attempted.data?.length) {
+          // Clean up immediately if the database unexpectedly accepted the insert.
+          await client.from('meals').delete().eq('id', attempted.data[0].id);
+        }
+        const rejected = !!attempted.error;
+        add('Composite ownership: reject foreign nutrition plan', rejected,
+          attempted.error ? `Insert rejected: ${attempted.error.message}` : 'SECURITY FAILURE: cross-account plan association was accepted; inserted row was deleted if possible.');
+      }
+    } else {
+      add('Composite ownership: reject foreign nutrition plan', 'skip', 'Enter the other account’s nutrition plan UUID to execute this test.');
+    }
     say('recordStatus','Tests complete. Review results below. Temporary records are not automatically deleted.');
   };
 
