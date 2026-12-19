@@ -133,6 +133,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
     try {
       const {data:p,error:pe} = await client.from('programs').insert({
         name:'Momentum RLS test — temporary',
+        start_date:new Date().toISOString().slice(0,10),
         status:'draft',
         primary_goal:'security_test'
       }).select('id').single();
