@@ -201,14 +201,29 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
     } else {
       add('Cross-account meal read/update','skip','Add the other account meal UUID and run again');
     }
-    // Attempt to update a global template (use a known active row)
+    // Verify active templates are readable but cannot be modified.
+    // Under RLS, an UPDATE filtered by policy commonly returns 0 rows with no error.
     {
-      const {data:templates,error} = await client.from('nutrition_plan_templates').select('id').eq('is_active',true).limit(1);
-      if(error) add('Read active nutrition templates',false,error.message);
-      else if(!templates?.length) add('Template update blocked','skip','No active template row exists yet; add a template first');
-      else {
-        const {data,error:ue} = await client.from('nutrition_plan_templates').update({name:'UNAUTHORIZED TEMPLATE CHANGE'}).eq('id',templates[0].id).select('id');
-        add('Cannot update global nutrition template',!!ue && (data?.length||0)===0,ue?.message || `Rows updated: ${data?.length ?? 0}`);
+      const {data:templates,error} = await client.from('nutrition_plan_templates')
+        .select('id,name').eq('is_active',true).limit(1);
+      if(error) {
+        add('Read active nutrition templates',false,error.message);
+      } else if(!templates?.length) {
+        add('Template update blocked','skip','No active template row exists yet; add a template first');
+      } else {
+        const template = templates[0];
+        add('Read active nutrition templates',true,`Read template: ${template.name}`);
+        const {data:updated,error:ue} = await client.from('nutrition_plan_templates')
+          .update({name:'UNAUTHORIZED TEMPLATE CHANGE'}).eq('id',template.id).select('id');
+        const {data:after,error:ve} = await client.from('nutrition_plan_templates')
+          .select('name').eq('id',template.id).maybeSingle();
+        const unchanged = !ve && after?.name === template.name;
+        const noRowsChanged = !ue && (updated?.length || 0) === 0;
+        const explicitPermissionDenial = !!ue && ue.code === '42501';
+        const blocked = unchanged && (noRowsChanged || explicitPermissionDenial);
+        add('Cannot update global nutrition template',blocked,
+          blocked ? 'Update was blocked; template name is unchanged' :
+          `Unexpected result. update error: ${ue?.message || 'none'}; rows returned: ${updated?.length ?? 0}; verification: ${ve?.message || after?.name || 'unknown'}`);
       }
     }
     // Execute composite ownership test: current user's program + other user's nutrition plan.
