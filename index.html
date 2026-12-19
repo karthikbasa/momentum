@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Operation: Waist Deletion 2.0</title>
+<title>MOMENTUM — Build consistency. Measure progress.</title>
 <style>
 :root{--bg:#f4f7f3;--card:#fff;--ink:#1d2b22;--muted:#66756b;--line:#e0e8e2;--green:#176b4b;--green2:#e4f2e9;--amber:#a56a19;--shadow:0 8px 28px rgba(28,50,38,.07)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -18,10 +18,38 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 .hidden{display:none!important}.notice{background:#fff8e9;border:1px solid #f0dfb8;color:#77531c;padding:11px 13px;border-radius:12px;font-size:13px}.footer{margin-top:18px;text-align:center;color:var(--muted);font-size:12px}.field{display:flex;flex-direction:column;gap:5px;margin:8px 0}.field label{font-size:12px;color:var(--muted)}.field input,.field textarea{width:100%}.sync{font-size:12px;color:#e0eee6;margin-top:7px}
 @media(max-width:700px){.hero{align-items:flex-start;flex-direction:column}.hero-stat{text-align:left}.span-8,.span-6,.span-4{grid-column:span 12}.metrics{grid-template-columns:repeat(2,1fr)}.daygrid{grid-template-columns:repeat(6,1fr)}.wrap{padding:15px 12px 40px}}
 @media print{body{background:#fff}.wrap{max-width:none;padding:0}.hero{background:#fff;color:#111;box-shadow:none;border:1px solid #aaa}.hero p,.hero-stat span{color:#333}.tab,nav,.actions,.footer{display:none!important}.card{box-shadow:none;break-inside:avoid}.hidden{display:block!important}}
+
+.auth-card,.onboarding-card{max-width:680px;margin:8vh auto;padding:30px}
+.auth-card h1,.onboarding-card h1{font-size:clamp(28px,5vw,40px);line-height:1.12;margin:10px 0}
+.auth-card .primary{margin-top:18px;min-width:210px}
+.onboarding-card #onboardingFields{margin:22px 0;min-height:210px}
+.onboarding-card .field{max-width:520px}
+.onboarding-card .field input,.onboarding-card .field select{width:100%}
+.onboarding-card .actions{justify-content:space-between}
+.onboarding-card .actions #backStep{margin-right:auto}
+@media(max-width:700px){.auth-card,.onboarding-card{margin:4vh auto;padding:22px}}
 </style>
 </head>
 <body><div class="wrap">
-<header class="hero"><div><div class="eyebrow" id="heroEyebrow">Your fitness journey</div><h1>Operation: Waist<br>Deletion 2.0</h1><p>Lose fat. Keep strength. Track the trend, not the noise.</p><div class="sync" id="syncStatus">Connecting to your private Google Sheet…</div></div><div class="hero-stat"><strong id="heroDay">Day 1</strong><span id="heroDate">Program loading</span></div></header>
+<section id="authGate" class="card auth-card">
+  <div class="eyebrow">MOMENTUM</div><h1>Build consistency.<br>Measure progress.</h1>
+  <p class="muted">Your personal fitness and progress space.</p>
+  <button class="primary" id="googleSignIn">Continue with Google</button>
+  <p class="small" id="authStatus" aria-live="polite">Sign in to access your private fitness space.</p>
+</section>
+
+<section id="onboarding" class="card onboarding-card hidden">
+  <div class="eyebrow">MOMENTUM · YOUR SETUP</div>
+  <div class="dayrow"><div><h1 id="onboardingTitle">Let's set up your profile</h1><p class="muted" id="onboardingSubtitle">A few details help us shape your fitness journey.</p></div><span class="pill" id="stepLabel">Step 1 of 5</span></div>
+  <div class="progress"><i id="onboardingProgress" style="width:20%"></i></div>
+  <div id="onboardingFields"></div>
+  <div class="actions"><button class="secondary" id="backStep">Back</button><button class="secondary" id="skipStep">Skip for now</button><button class="primary" id="nextStep">Continue</button></div>
+  <p class="small" id="onboardingStatus" aria-live="polite">Your progress is saved as you go.</p>
+</section>
+
+<div id="appShell" class="hidden">
+<header class="hero"><div><div class="eyebrow" id="heroEyebrow">Your fitness journey</div><h1>MOMENTUM</h1><p>Build consistency. Measure progress.</p><div class="sync" id="syncStatus">Signed in · private account</div></div><div class="hero-stat"><strong id="heroDay">Your journey</strong><span id="heroDate">Ready when you are</span></div></header>
+<div class="notice" style="margin:14px 0">Your account and onboarding are connected. The dashboard layout is preserved; its controls will be activated when the Supabase data adapter is added in the next implementation step. The legacy Google Sheets sync has been removed.</div><div class="actions" style="justify-content:flex-end"><button class="secondary" id="signOut">Sign out</button></div>
 <nav><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Program & meal plan</button></nav>
 
 <section id="today"><div class="grid">
@@ -49,100 +77,265 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 <div class="card span-6"><h2>Daily targets</h2><div class="field"><label>Calories</label><input id="targetCalories" placeholder="e.g. 2,000–2,150"></div><div class="field"><label>Protein</label><input id="targetProtein" placeholder="e.g. 150–165g"></div><div class="field"><label>Steps</label><input id="targetSteps" placeholder="e.g. 8–10k"></div><div class="field"><label>Sleep</label><input id="targetSleep" placeholder="e.g. 7–9h"></div></div>
 <div class="card span-12"><h2>Your data & connection</h2><p class="small">Your Google Sheet is the primary store. Export a JSON backup any time. If the connection is unavailable, changes are kept locally and can sync when reconnected.</p><div class="actions"><button class="secondary" id="syncNow">Sync now</button><button class="secondary" id="export">Export backup (JSON)</button><label class="secondary" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">Import backup <input id="importFile" type="file" accept="application/json" style="display:none"></label></div><div class="small" id="dataStatus"></div></div>
 </div></section>
-<div class="footer">Personal tracker · Private data · Not medical advice</div></div>
+<div class="footer">MOMENTUM · Build consistency. Measure progress.</div></div></div>
 
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const ENDPOINT='https://script.google.com/macros/s/AKfycbzDTN3M9dHjPd91dEt6aq16FR-n4w1LnLv4RYbXcTFQluMu1IvDfhm2f9tPcksuUszydQ/exec';
-const KEY='waistDeletionTrackerV2';
-const todayISO=()=>new Date().toLocaleDateString('en-CA');
-const defaultMeal=`8:00 AM · Breakfast — protein oat pancakes
-• 60g rolled oats
-• 1 whole egg + 4 egg whites
-• ½ banana
-• 2 tbsp (about 30g) plain Greek yogurt
-• 75g strawberries
-• Cinnamon; black coffee
+const SUPABASE_URL = 'https://qdjzeadpkltglhspekpi.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_otAOJYt4ZGVyx5MNiCDaFA_k4qKZhFf';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = id => document.getElementById(id);
 
-11:30 AM · Snack
-• 30g almonds
-• 1 medium apple
+const steps = [
+  { title:'Your profile', subtitle:'Tell us a little about yourself. Only your preferred name is required.', fields:[
+    ['display_name','Preferred name','text','e.g. Siva',true],
+    ['birth_date','Date of birth','date','',false],
+    ['sex','Sex','select',['','Female','Male','Prefer not to say'],false],
+    ['height_cm','Height (cm)','number','e.g. 175',false],
+    ['country','Country','text','India',false]
+  ]},
+  { title:'Your primary goal', subtitle:'Choose the main outcome you want your first program to focus on.', fields:[
+    ['primary_goal','Primary fitness goal','select',['','Fat loss','Build muscle','Improve strength','Improve fitness / endurance','Build consistency','General health','Other'],true],
+    ['target_weight_kg','Target weight (kg)','number','Optional',false]
+  ]},
+  { title:'Food preferences', subtitle:'Optional. You can change these any time.', fields:[
+    ['diet_type','Diet preference','select',['','Vegetarian','Eggetarian','Pescatarian','Non-vegetarian','Vegan','Other'],false],
+    ['meals_per_day','Meals per day','number','e.g. 3',false],
+    ['food_exclusions','Foods you avoid','text','Separate with commas',false],
+    ['cuisine_preferences','Preferred cuisines','text','e.g. South Indian, Mediterranean',false]
+  ]},
+  { title:'Your training routine', subtitle:'Optional. This helps us make realistic plans.', fields:[
+    ['activity_level','Current activity level','select',['','Sedentary','Lightly active','Moderately active','Very active','Extremely active'],false],
+    ['training_experience','Training experience','select',['','Beginner','Intermediate','Advanced'],false],
+    ['preferred_activities','Activities you enjoy','text','e.g. walking, strength training, dance',false],
+    ['training_days_per_week','Training days per week','number','e.g. 4',false],
+    ['workout_duration_minutes','Preferred workout duration (minutes)','number','e.g. 45',false]
+  ]},
+  { title:'Ready to begin?', subtitle:'Review the essentials. Optional sections can stay blank and be completed later.', fields:[] }
+];
 
-1:00 PM · Lunch
-• 200g raw chicken breast (weigh before cooking)
-• 1 cup cooked rice
-• 200g mixed vegetables
-• 1 tsp cooking oil
+let currentStep = 0;
+let user = null;
+let profile = {};
+let prefs = {};
+let draft = {};
+let saving = false;
 
-4:00 PM · Pre-workout
-• Black coffee + water; no compulsory snack
-
-4:30–5:30 PM · Weight training
-
-6:00 PM · Post-workout
-• 1 scoop Whole Truth Coffee Whey with water
-
-8:00 PM · Dinner — choose one
-Option A: 200g raw chicken breast, ¾ cup cooked rice, 200g vegetables, 1 tsp oil
-Option B: 3 whole eggs + 5 egg whites, ¾ cup cooked rice, 200g vegetables, 1 tsp oil`;
-const defaultTraining=`Monday — Upper body
-Tuesday — Lower body
-Wednesday — Walking / recovery
-Thursday — Upper body
-Friday — Lower body
-Saturday — Walking
-Sunday — Rest`;
-const defaultTargets={calories:'2,000–2,150',protein:'150–165g',steps:'8–10k',sleep:'7–9h'};
-const makeId=()=>`p_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
-function defaultProgram(){return {id:'program_2026_12_16',name:'Operation: Waist Deletion 2.0',startDate:'2026-12-16',endDate:'2027-01-31',mealPlan:defaultMeal,trainingPlan:defaultTraining,targets:{...defaultTargets}}}
-function blank(){let p=defaultProgram();return {activeProgramId:p.id,programs:[p],logs:{},waist:[]}}
-function normalize(d){if(!d||!d.logs)d=blank();if(!Array.isArray(d.programs)||!d.programs.length){let p=defaultProgram();p.startDate=d.startDate||'2026-12-16';p.endDate=d.endDate||'2027-01-31';p.mealPlan=defaultMeal;p.trainingPlan=defaultTraining;p.targets={...defaultTargets};d.programs=[p];d.activeProgramId=p.id}
-d.waist=Array.isArray(d.waist)?d.waist:[];d.logs=d.logs||{};if(!d.activeProgramId||!d.programs.some(p=>p.id===d.activeProgramId))d.activeProgramId=d.programs[0].id;
-Object.values(d.logs).forEach(l=>{if(!l.programId)l.programId=d.activeProgramId});d.waist.forEach(w=>{if(!w.programId)w.programId=d.activeProgramId});return d}
-let data=normalize(JSON.parse(localStorage.getItem(KEY)||'null'));let syncing=false;
-const active=()=>data.programs.find(p=>p.id===data.activeProgramId)||data.programs[0];
-function persistLocal(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}
-function jsonp(action, payload){return new Promise((resolve,reject)=>{let cb='cb_'+Date.now()+'_'+Math.floor(Math.random()*1e6),s=document.createElement('script'),timer=setTimeout(()=>{cleanup();reject(Error('Google Sheet request timed out. Check that you are signed into the owner Google account.'))},20000);function cleanup(){clearTimeout(timer);delete window[cb];s.remove()}window[cb]=v=>{cleanup();v&&v.ok?resolve(v):reject(Error(v?.error||'Google Sheet request failed'))};s.onerror=()=>{cleanup();reject(Error('Could not reach Google Sheets. Check that you are signed into the owner Google account.'))};let q='?action='+encodeURIComponent(action)+'&callback='+cb+'&t='+Date.now();if(payload!==undefined)q+='&payload='+encodeURIComponent(JSON.stringify(payload));s.src=ENDPOINT+q;document.body.appendChild(s)})}
-async function syncLoad(){setSync('Connecting…');try{let r=await jsonp('load');if(r.data&&r.data.programs&&r.data.programs.length){data=normalize(r.data)}else if(r.data&&Object.keys(r.data.logs||{}).length===0&&!(r.data.programs||[]).length){/* server has no program data yet; retain local program and seed it */}persistLocal();setSync('Google Sheet connected');if(!r.data.programs||!r.data.programs.length)await syncSave();}catch(e){setSync('Offline · local backup active');console.warn(e)}}
-async function syncSave(){if(syncing)return;syncing=true;setSync('Saving to Google Sheet…');try{
-  // Use small JSONP GET batches: avoids cross-origin POST/CORS and gives an explicit server acknowledgement.
-  const jobs=[];
-  for(const p of data.programs||[]) jobs.push({kind:'programs',items:[p]});
-  const logEntries=Object.entries(data.logs||{}).map(([date,l])=>({date,...l}));
-  for(let i=0;i<logEntries.length;i+=4) jobs.push({kind:'logs',items:logEntries.slice(i,i+4)});
-  const waistEntries=data.waist||[];
-  for(let i=0;i<waistEntries.length;i+=8) jobs.push({kind:'waist',items:waistEntries.slice(i,i+8)});
-  jobs.push({kind:'settings',items:[{activeProgramId:data.activeProgramId||''}]});
-  for(const job of jobs) await jsonp('saveBatch',job);
-  persistLocal();setSync('Google Sheet synced ✓');document.getElementById('dataStatus').textContent='Cloud save confirmed by Google Sheets.';
-}catch(e){setSync('Could not sync · saved on this device');document.getElementById('dataStatus').textContent='Cloud save failed: '+e.message;console.error(e)}finally{syncing=false}}
-function setSync(s){document.getElementById('syncStatus').textContent=s}
-function currentLog(d){let l=data.logs[d];if(!l||l.programId!==active().id)return {programId:active().id,habits:{},weight:'',steps:'',sleep:'',training:'',notes:''};return l}
-function logDate(){return document.getElementById('logDate').value}
-function dayNum(d,p=active()){return Math.floor((new Date(d+'T00:00:00')-new Date(p.startDate+'T00:00:00'))/86400000)+1}
-function days(p=active()){if(!p.endDate)return null;return Math.max(1,Math.floor((new Date(p.endDate+'T00:00:00')-new Date(p.startDate+'T00:00:00'))/86400000)+1)}
-function renderHeader(){let p=active(),n=dayNum(logDate()||todayISO(),p),total=days(p);document.getElementById('heroEyebrow').textContent=p.name;document.getElementById('heroDay').textContent=n>=1&&(!total||n<=total)?`Day ${n}${total?' / '+total:''}`:'Break / outside program';document.getElementById('heroDate').textContent=p.endDate?`${p.startDate} to ${p.endDate}`:`Started ${p.startDate} · Open-ended`}
-function updateHabits(){let n=[...document.querySelectorAll('[data-habit]')].filter(x=>x.checked).length;document.getElementById('habitCount').textContent=`${n} / 7 complete`;document.getElementById('habitBar').style.width=n/7*100+'%'}
-function loadCurrent(){let l=currentLog(logDate());document.querySelectorAll('[data-habit]').forEach(x=>x.checked=!!l.habits?.[x.dataset.habit]);['weight','steps','sleep','training','notes'].forEach(k=>document.getElementById(k).value=l[k]||'');updateHabits()}
-function saveDaily(){let d=logDate(),l=currentLog(d);if(!d)return;document.querySelectorAll('[data-habit]').forEach(x=>l.habits[x.dataset.habit]=x.checked);['weight','steps','sleep','training','notes'].forEach(k=>l[k]=document.getElementById(k).value);l.programId=active().id;data.logs[d]=l;persistLocal();syncSave();document.getElementById('saveStatus').textContent='Saved.'}
-function renderPlanFields(){let p=active();document.getElementById('programName').value=p.name;document.getElementById('programStart').value=p.startDate;document.getElementById('programEnd').value=p.endDate||'';document.getElementById('mealPlan').value=p.mealPlan||'';document.getElementById('trainingPlan').value=p.trainingPlan||'';document.getElementById('targetCalories').value=p.targets?.calories||'';document.getElementById('targetProtein').value=p.targets?.protein||'';document.getElementById('targetSteps').value=p.targets?.steps||'';document.getElementById('targetSleep').value=p.targets?.sleep||'';document.getElementById('programSelect').innerHTML=data.programs.map(x=>`<option value="${x.id}">${escapeHTML(x.name)} (${x.startDate})</option>`).join('');document.getElementById('programSelect').value=p.id}
-function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveProgram(){let p=active();p.name=document.getElementById('programName').value.trim()||'Untitled program';p.startDate=document.getElementById('programStart').value||todayISO();p.endDate=document.getElementById('programEnd').value||'';p.mealPlan=document.getElementById('mealPlan').value;p.trainingPlan=document.getElementById('trainingPlan').value;p.targets={calories:document.getElementById('targetCalories').value,protein:document.getElementById('targetProtein').value,steps:document.getElementById('targetSteps').value,sleep:document.getElementById('targetSleep').value};if(p.endDate&&p.endDate<p.startDate){alert('End date must be on or after the start date.');return}persistLocal();syncSave();alert('Program saved.')}
-function newProgram(){let p={id:makeId(),name:'New program',startDate:todayISO(),endDate:'',mealPlan:'',trainingPlan:'',targets:{calories:'',protein:'',steps:'',sleep:''}};data.programs.push(p);data.activeProgramId=p.id;persistLocal();renderPlanFields();loadCurrent()}
-function renderProgress(){let p=active(),grid=document.getElementById('dayGrid');grid.innerHTML='';let total=days(p),count=total||Math.max(1,Math.ceil((Date.now()-new Date(p.startDate+'T00:00:00'))/86400000)+1);count=Math.min(count,180);for(let i=0;i<count;i++){let dt=new Date(p.startDate+'T00:00:00');dt.setDate(dt.getDate()+i);let key=dt.toLocaleDateString('en-CA'),l=data.logs[key],done=l&&l.programId===p.id&&Object.values(l.habits||{}).filter(Boolean).length>=5,b=document.createElement('button');b.className='daydot'+(done?' done':'')+(key===logDate()?' current':'');b.textContent=i+1;b.title=key+(done?' · 5+ habits completed':'');b.onclick=()=>{document.getElementById('logDate').value=key;loadCurrent();renderHeader();showTab('today')};grid.appendChild(b)}
-document.getElementById('challengeRange').textContent=`${p.startDate} to ${p.endDate||'Open-ended'} · ${total?total+' days':'ongoing'}`;
-let logs=Object.keys(data.logs).filter(d=>data.logs[d].programId===p.id).sort(),weights=logs.filter(d=>data.logs[d].weight!==''&&Number.isFinite(+data.logs[d].weight)),first=weights.length?+data.logs[weights[0]].weight:null,last=weights.length?+data.logs[weights.at(-1)].weight:null;
-document.getElementById('startWeight').textContent=first===null?'—':first.toFixed(1)+' kg';document.getElementById('latestWeight').textContent=last===null?'—':last.toFixed(1)+' kg';document.getElementById('weightChange').textContent=first===null?'Log your morning weight to see your trend.':`Change since first logged weight: ${(last-first)>0?'+':''}${(last-first).toFixed(1)} kg`;
-document.getElementById('logTable').innerHTML=logs.slice(-10).reverse().map(d=>{let l=data.logs[d],n=Object.values(l.habits||{}).filter(Boolean).length;return `<tr><td>${d}</td><td>${l.weight?l.weight+' kg':'—'}</td><td>${l.steps||'—'}</td><td>${l.sleep?l.sleep+'h':'—'}</td><td>${escapeHTML(l.training||'—')}</td><td>${n}/7</td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No logs yet for this program.</td></tr>';
-let ws=data.waist.filter(w=>w.programId===p.id).sort((a,b)=>a.date.localeCompare(b.date));document.getElementById('waistHistory').innerHTML=ws.length?ws.map(x=>`${x.date}: <b>${Number(x.value).toFixed(1)}"</b>`).join('<br>'):'No waist measurements saved for this program yet.';document.getElementById('todayWaist').textContent=ws.length?Number(ws.at(-1).value).toFixed(1)+'"':'Not measured yet';
+function showStatus(id, message, isError=false) {
+  $(id).textContent = message;
+  $(id).style.color = isError ? '#9a3932' : '';
 }
-function showTab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('hidden',s.id!==t));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='progress')renderProgress();if(t==='plan')renderPlanFields()}
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));document.getElementById('logDate').value=todayISO();document.getElementById('waistDate').value=todayISO();document.querySelectorAll('[data-habit]').forEach(x=>x.onchange=updateHabits);document.getElementById('logDate').onchange=()=>{loadCurrent();renderHeader()};document.getElementById('saveDaily').onclick=saveDaily;
-document.getElementById('programSelect').onchange=e=>{data.activeProgramId=e.target.value;persistLocal();renderPlanFields();loadCurrent();renderHeader();renderProgress();syncSave()};
-document.getElementById('saveProgram').onclick=saveProgram;document.getElementById('newProgram').onclick=newProgram;
-document.getElementById('saveWaist').onclick=()=>{let date=document.getElementById('waistDate').value,value=Number(document.getElementById('waistValue').value);if(!date||!value){alert('Enter a date and waist measurement.');return}data.waist=data.waist.filter(x=>!(x.date===date&&x.programId===active().id));data.waist.push({date,value,programId:active().id});document.getElementById('waistValue').value='';persistLocal();syncSave()};
-document.getElementById('syncNow').onclick=syncSave;
-document.getElementById('export').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='waist-deletion-backup.json';a.click();URL.revokeObjectURL(a.href)};
-document.getElementById('importFile').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;data=normalize(JSON.parse(await f.text()));persistLocal();renderPlanFields();loadCurrent();await syncSave();alert('Backup imported.')}catch(err){alert('That backup file could not be read.')}};
-function renderAll(){renderHeader();renderProgress();let t=active().targets||{};document.getElementById('calorieTarget').textContent=t.calories||'—';document.getElementById('proteinTarget').textContent=t.protein||'—';document.getElementById('stepsTarget').textContent=t.steps||'—';document.getElementById('sleepTarget').textContent=t.sleep||'—';}
-renderPlanFields();loadCurrent();renderAll();syncLoad();
-</script></body></html>
+function currentRedirect() {
+  return window.location.origin + window.location.pathname;
+}
+async function signIn() {
+  showStatus('authStatus','Opening Google sign-in…');
+  const { error } = await db.auth.signInWithOAuth({
+    provider:'google',
+    options:{ redirectTo:currentRedirect(), queryParams:{ access_type:'offline', prompt:'select_account' } }
+  });
+  if (error) showStatus('authStatus',error.message,true);
+}
+function fieldHTML(field) {
+  const [key,label,type,placeholder,required] = field;
+  const value = draft[key] ?? (key==='country' ? 'India' : '');
+  if (type === 'select') {
+    return `<div class="field"><label for="${key}">${label}${required?' *':''}</label><select id="${key}" data-field="${key}" ${required?'required':''}>${placeholder.map((v,i)=>`<option value="${i===0?'':v.toLowerCase().replaceAll(' ','_')}">${v||'Choose one'}</option>`).join('')}</select></div>`;
+  }
+  return `<div class="field"><label for="${key}">${label}${required?' *':''}</label><input id="${key}" data-field="${key}" type="${type}" placeholder="${placeholder}" value="${String(value).replaceAll('"','&quot;')}" ${required?'required':''} ${type==='number'?'min="0"':''}></div>`;
+}
+function captureFields() {
+  document.querySelectorAll('[data-field]').forEach(el => {
+    const key = el.dataset.field;
+    draft[key] = el.value;
+  });
+}
+function renderStep() {
+  const s = steps[currentStep];
+  $('onboardingTitle').textContent = s.title;
+  $('onboardingSubtitle').textContent = s.subtitle;
+  $('stepLabel').textContent = `Step ${currentStep+1} of ${steps.length}`;
+  $('onboardingProgress').style.width = `${(currentStep+1)/steps.length*100}%`;
+  $('onboardingFields').innerHTML = s.fields.map(fieldHTML).join('');
+  if (currentStep === steps.length-1) {
+    const summary = [
+      ['Name',draft.display_name || '—'],
+      ['Primary goal',draft.primary_goal || '—'],
+      ['Diet',draft.diet_type || 'Not set'],
+      ['Activity',draft.activity_level || 'Not set']
+    ];
+    $('onboardingFields').innerHTML = `<div class="notice">Your first program will be created with your selected goal. You can add structured meals and workouts in the next setup stage.</div><div class="meal">${summary.map(([k,v])=>`<p><b>${k}:</b> ${v}</p>`).join('')}</div>`;
+  }
+  $('backStep').style.display = currentStep===0?'none':'inline-block';
+  $('skipStep').style.display = currentStep===0 || currentStep===1 || currentStep===steps.length-1?'none':'inline-block';
+  $('nextStep').textContent = currentStep===steps.length-1?'Complete setup':'Continue';
+}
+async function saveDraft() {
+  if (!user) return;
+  const payload = {
+    owner_id:user.id,
+    preferences_extra:{...((prefs && prefs.preferences_extra)||{}), onboarding_draft:draft, onboarding_step:currentStep}
+  };
+  const { error } = await db.from('user_preferences').upsert(payload,{onConflict:'owner_id'});
+  if (error) throw error;
+  prefs = {...prefs,...payload};
+}
+async function saveProfile() {
+  const update = {
+    display_name:(draft.display_name||'').trim(),
+    birth_date:draft.birth_date || null,
+    sex:draft.sex || null,
+    height_cm:draft.height_cm ? Number(draft.height_cm) : null,
+    country:draft.country || 'India'
+  };
+  const { error } = await db.from('profiles').update(update).eq('id',user.id);
+  if (error) throw error;
+}
+function mapPrefs() {
+  const dietMap = {vegetarian:'vegetarian',eggetarian:'eggetarian',pescatarian:'pescatarian',non_vegetarian:'non_vegetarian',vegan:'vegan',other:'other'};
+  const activityMap = {sedentary:'sedentary',lightly_active:'lightly_active',moderately_active:'moderately_active',very_active:'very_active',extremely_active:'extremely_active'};
+  const experienceMap = {beginner:'beginner',intermediate:'intermediate',advanced:'advanced'};
+  const split = key => (draft[key]||'').split(',').map(x=>x.trim()).filter(Boolean);
+  return {
+    owner_id:user.id,
+    diet_type:dietMap[draft.diet_type] || null,
+    meals_per_day:draft.meals_per_day ? Number(draft.meals_per_day) : null,
+    food_exclusions:split('food_exclusions'),
+    cuisine_preferences:split('cuisine_preferences'),
+    activity_level:activityMap[draft.activity_level] || null,
+    training_experience:experienceMap[draft.training_experience] || null,
+    preferred_activities:split('preferred_activities'),
+    training_days_per_week:draft.training_days_per_week ? Number(draft.training_days_per_week) : null,
+    workout_duration_minutes:draft.workout_duration_minutes ? Number(draft.workout_duration_minutes) : null,
+    preferences_extra:{...((prefs && prefs.preferences_extra)||{}), onboarding_draft:draft, onboarding_step:steps.length-1}
+  };
+}
+async function completeOnboarding() {
+  if (saving) return;
+  saving = true;
+  $('nextStep').disabled = true;
+  showStatus('onboardingStatus','Saving your profile and creating your first program…');
+  try {
+    await saveProfile();
+    const prefPayload = mapPrefs();
+    const { error:prefError } = await db.from('user_preferences').upsert(prefPayload,{onConflict:'owner_id'});
+    if (prefError) throw prefError;
+    const { data:program, error:programError } = await db.from('programs').insert({
+      name:`${draft.primary_goal} program`,
+      start_date:new Date().toISOString().slice(0,10),
+      primary_goal:draft.primary_goal,
+      starting_weight_kg:null,
+      target_weight_kg:draft.target_weight_kg ? Number(draft.target_weight_kg) : null,
+      status:'active'
+    }).select('id').single();
+    if (programError) throw programError;
+    const { error:profileError } = await db.from('profiles').update({
+      onboarding_completed_at:new Date().toISOString(),
+      onboarding_version:1
+    }).eq('id',user.id);
+    if (profileError) throw profileError;
+    $('onboarding').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+    $('heroEyebrow').textContent = `Welcome, ${draft.display_name}`;
+    $('heroDay').textContent = 'Day 1';
+    $('heroDate').textContent = 'Your first program is ready';
+    showStatus('authStatus','');
+  } catch (e) {
+    showStatus('onboardingStatus',e.message || 'Could not save setup. Please try again.',true);
+  } finally {
+    saving = false;
+    $('nextStep').disabled = false;
+  }
+}
+async function next() {
+  captureFields();
+  try {
+    if (currentStep===0) {
+      if (!draft.display_name || !draft.display_name.trim()) {
+        showStatus('onboardingStatus','Please enter your preferred name to continue.',true); return;
+      }
+      await saveProfile();
+    }
+    if (currentStep===1 && !draft.primary_goal) {
+      showStatus('onboardingStatus','Choose a primary goal to continue.',true); return;
+    }
+    await saveDraft();
+    if (currentStep===steps.length-1) return await completeOnboarding();
+    currentStep = Math.min(currentStep+1,steps.length-1);
+    renderStep();
+    showStatus('onboardingStatus','Progress saved to your account.');
+  } catch(e) {
+    showStatus('onboardingStatus',e.message || 'Could not save this step.',true);
+  }
+}
+async function skip() {
+  captureFields();
+  try {
+    await saveDraft();
+    currentStep = Math.min(currentStep+1,steps.length-1);
+    renderStep();
+    showStatus('onboardingStatus','You can complete optional preferences later.');
+  } catch(e) {
+    showStatus('onboardingStatus',e.message || 'Could not save this step.',true);
+  }
+}
+async function loadAccount(session) {
+  user = session?.user || null;
+  if (!user) {
+    $('authGate').classList.remove('hidden');
+    $('onboarding').classList.add('hidden');
+    $('appShell').classList.add('hidden');
+    return;
+  }
+  $('authGate').classList.add('hidden');
+  const { data:p, error:profileError } = await db.from('profiles').select('*').eq('id',user.id).single();
+  if (profileError) throw profileError;
+  profile = p || {};
+  const { data:pr, error:prefError } = await db.from('user_preferences').select('*').eq('owner_id',user.id).maybeSingle();
+  if (prefError) throw prefError;
+  prefs = pr || {};
+  const savedDraft = prefs.preferences_extra?.onboarding_draft || {};
+  draft = {
+    display_name:profile.display_name || user.user_metadata?.full_name || '',
+    birth_date:profile.birth_date || '',
+    sex:profile.sex || '',
+    height_cm:profile.height_cm || '',
+    country:profile.country || 'India',
+    ...savedDraft
+  };
+  if (profile.onboarding_completed_at) {
+    $('onboarding').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+    $('heroEyebrow').textContent = `Welcome, ${profile.display_name || 'back'}`;
+    $('heroDay').textContent = 'Your journey';
+    $('heroDate').textContent = 'Your account is ready';
+  } else {
+    currentStep = Math.max(0,Math.min(Number(prefs.preferences_extra?.onboarding_step)||0,steps.length-1));
+    $('onboarding').classList.remove('hidden');
+    $('appShell').classList.add('hidden');
+    renderStep();
+  }
+}
+$('googleSignIn').addEventListener('click',signIn);
+$('nextStep').addEventListener('click',next);
+$('skipStep').addEventListener('click',skip);
+$('backStep').addEventListener('click',async()=>{
+  captureFields();
+  try { await saveDraft(); currentStep=Math.max(0,currentStep-1); renderStep(); }
+  catch(e){showStatus('onboardingStatus',e.message,true);}
+});
+$('googleSignIn').disabled = false;
+$('signOut')?.addEventListener('click', async()=>{ await db.auth.signOut(); location.reload(); });
+
+db.auth.onAuthStateChange((_event,session)=>{
+  setTimeout(()=>loadAccount(session).catch(e=>showStatus('authStatus',e.message,true)),0);
+});
+db.auth.getSession().then(({data,error})=>{
+  if (error) throw error;
+  return loadAccount(data.session);
+}).catch(e=>showStatus('authStatus',e.message,true));
+</script>
+
+</body></html>
