@@ -140,21 +140,12 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <div class="card span-12"><h2>Editable meal plan</h2><p class="small">Write your meals in plain text. This plan belongs only to the selected program.</p><textarea id="mealPlan" rows="16"></textarea></div>
 <div class="card span-6"><h2>Training plan</h2><textarea id="trainingPlan" rows="10"></textarea></div>
 <div class="card span-6"><h2>Daily targets</h2><div class="field"><label>Calories</label><input id="targetCalories" placeholder="e.g. 2,000–2,150"></div><div class="field"><label>Protein</label><input id="targetProtein" placeholder="e.g. 150–165g"></div><div class="field"><label>Steps</label><input id="targetSteps" placeholder="e.g. 8–10k"></div><div class="field"><label>Sleep</label><input id="targetSleep" placeholder="e.g. 7–9h"></div></div>
-<div class="card span-12"><h2>Your data & connection</h2><p class="small">Your Google Sheet is the primary store. Export a JSON backup any time. If the connection is unavailable, changes are kept locally and can sync when reconnected.</p><div class="actions"><button class="secondary" id="syncNow">Sync now</button><button class="secondary" id="export">Export backup (JSON)</button><label class="secondary" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">Import backup <input id="importFile" type="file" accept="application/json" style="display:none"></label></div><div class="small" id="dataStatus"></div></div>
+<div class="card span-12"><h2>Your data & connection</h2><p class="small">Your records are stored privately in your Supabase account. Daily check-ins, measurements and program details sync directly to your account.</p><div class="actions"><span class="small">Private cloud sync · Supabase</span></div><div class="small" id="dataStatus"></div></div>
 </div></section>
 <div class="footer">MOMENTUM · Build consistency. Measure progress.</div></div></div>
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
-// Simple section navigation; data persistence is wired in the next implementation stage.
-document.querySelectorAll('[data-tab]').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('[data-tab]').forEach(item => item.classList.toggle('active', item === tab));
-    ['today','progress','plan'].forEach(id => $(id).classList.toggle('hidden', id !== tab.dataset.tab));
-  });
-});
-
-</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = 'https://qdjzeadpkltglhspekpi.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_otAOJYt4ZGVyx5MNiCDaFA_k4qKZhFf';
@@ -315,6 +306,7 @@ async function completeOnboarding() {
     $('heroEyebrow').textContent = `Welcome, ${draft.display_name}`;
     $('heroDay').textContent = 'Day 1';
     $('heroDate').textContent = 'Your first program is ready';
+    await initDashboard();
     showStatus('authStatus','');
   } catch (e) {
     showStatus('onboardingStatus',e.message || 'Could not save setup. Please try again.',true);
@@ -385,6 +377,7 @@ async function loadAccount(session) {
     $('heroEyebrow').textContent = `Welcome, ${profile.display_name || 'back'}`;
     $('heroDay').textContent = 'Your journey';
     $('heroDate').textContent = 'Your account is ready';
+    await initDashboard();
   } else {
     currentStep = Math.max(0,Math.min(Number(prefs.preferences_extra?.onboarding_step)||0,steps.length-1));
     $('onboarding').classList.remove('hidden');
@@ -402,6 +395,231 @@ $('backStep').addEventListener('click',async()=>{
 });
 $('googleSignIn').disabled = false;
 $('signOut')?.addEventListener('click', async()=>{ await db.auth.signOut(); location.reload(); });
+
+
+// ---------------- MOMENTUM data adapter ----------------
+let activeProgram = null;
+let accountPrograms = [];
+let dailyRows = [];
+const HABIT_KEYS = ['protein','calories','workout','steps','water','sleep','plan'];
+
+function localDateString(d=new Date()) {
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function safeText(v) { return v == null ? '' : String(v); }
+function setField(id,v) { if ($(id)) $(id).value = v ?? ''; }
+function setTarget(id,v,fallback='—') { if ($(id)) $(id).textContent = v || fallback; }
+function parseTargets(program) {
+  const t=program?.targets && typeof program.targets==='object' ? program.targets : {};
+  setTarget('calorieTarget',t.calories || '—');
+  setTarget('proteinTarget',t.protein || '—');
+  setTarget('stepsTarget',t.steps || '—');
+  setTarget('sleepTarget',t.sleep || '—');
+}
+async function loadPrograms() {
+  const {data,error}=await db.from('programs').select('*').eq('owner_id',user.id).order('created_at',{ascending:true});
+  if(error) throw error;
+  accountPrograms=data||[];
+  if(!accountPrograms.length) {
+    const {data:created,error:ce}=await db.from('programs').insert({
+      name:'My first program',start_date:localDateString(),status:'active'
+    }).select('*').single();
+    if(ce) throw ce;
+    accountPrograms=[created];
+  }
+  const {data:settings,error:se}=await db.from('user_settings').select('*').eq('owner_id',user.id).maybeSingle();
+  if(se) throw se;
+  activeProgram=accountPrograms.find(p=>p.id===settings?.active_program_id)
+    || accountPrograms.find(p=>p.status==='active') || accountPrograms[0];
+  if(!settings) {
+    const {error:ue}=await db.from('user_settings').upsert({owner_id:user.id,active_program_id:activeProgram.id},{onConflict:'owner_id'});
+    if(ue) console.warn('Could not save active program preference:',ue.message);
+  } else if(settings.active_program_id!==activeProgram.id) {
+    const {error:ue}=await db.from('user_settings').update({active_program_id:activeProgram.id}).eq('owner_id',user.id);
+    if(ue) console.warn('Could not update active program preference:',ue.message);
+  }
+  renderProgramSelect();
+  renderProgram();
+}
+function renderProgramSelect() {
+  $('programSelect').innerHTML=accountPrograms.map(p=>`<option value="${p.id}">${safeText(p.name)}</option>`).join('');
+  if(activeProgram) $('programSelect').value=activeProgram.id;
+}
+function renderProgram() {
+  if(!activeProgram) return;
+  setField('programName',activeProgram.name);
+  setField('programStart',activeProgram.start_date);
+  setField('programEnd',activeProgram.end_date);
+  setField('mealPlan',activeProgram.meal_plan);
+  setField('trainingPlan',activeProgram.training_plan);
+  const t=activeProgram.targets||{};
+  setField('targetCalories',t.calories);
+  setField('targetProtein',t.protein);
+  setField('targetSteps',t.steps);
+  setField('targetSleep',t.sleep);
+  parseTargets(activeProgram);
+  updateProgramDay();
+}
+function updateProgramDay() {
+  if(!activeProgram) return;
+  const start=new Date(`${activeProgram.start_date}T00:00:00`);
+  const today=new Date(`${localDateString()}T00:00:00`);
+  const day=Math.max(1,Math.floor((today-start)/86400000)+1);
+  $('heroDay').textContent=`Day ${day}`;
+  $('heroDate').textContent=activeProgram.name || 'Your current program';
+  $('calendarTitle').textContent=activeProgram.name || 'Program calendar';
+  $('challengeRange').textContent=`${activeProgram.start_date}${activeProgram.end_date?' — '+activeProgram.end_date:' — Ongoing'}`;
+}
+function renderHabits(data={}) {
+  document.querySelectorAll('[data-habit]').forEach(el=>el.checked=!!data[el.dataset.habit]);
+  const n=HABIT_KEYS.filter(k=>!!data[k]).length;
+  $('habitCount').textContent=`${n} / ${HABIT_KEYS.length} complete`;
+  $('habitBar').style.width=`${n/HABIT_KEYS.length*100}%`;
+}
+function currentHabitData() {
+  const out={};
+  document.querySelectorAll('[data-habit]').forEach(el=>out[el.dataset.habit]=el.checked);
+  return out;
+}
+async function loadDaily(date) {
+  if(!activeProgram) return;
+  const {data,error}=await db.from('daily_logs').select('id,log_date,data')
+    .eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('log_date',date).maybeSingle();
+  if(error) throw error;
+  const d=data?.data||{};
+  renderHabits(d.habits||{});
+  setField('weight',d.weight);
+  setField('steps',d.steps);
+  setField('sleep',d.sleep);
+  setField('training',d.training);
+  setField('notes',d.notes);
+  $('saveStatus').textContent=data?'Loaded saved check-in.':'No check-in saved for this date yet.';
+  const {data:waist,error:we}=await db.from('measurements').select('value,unit,measured_on')
+    .eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric','waist')
+    .order('measured_on',{ascending:false}).limit(1).maybeSingle();
+  if(we) throw we;
+  $('todayWaist').textContent=waist?`${waist.value} ${waist.unit||'in'}`:'—';
+}
+async function saveDaily() {
+  const date=$('logDate').value;
+  if(!date) { showStatus('saveStatus','Choose a date first.',true); return; }
+  const data={
+    habits:currentHabitData(),
+    weight:$('weight').value?Number($('weight').value):null,
+    steps:$('steps').value?Number($('steps').value):null,
+    sleep:$('sleep').value?Number($('sleep').value):null,
+    training:$('training').value||null,
+    notes:$('notes').value.trim()
+  };
+  $('saveDaily').disabled=true; showStatus('saveStatus','Saving…');
+  try {
+    const {error}=await db.from('daily_logs').upsert({
+      owner_id:user.id,program_id:activeProgram.id,log_date:date,data
+    },{onConflict:'owner_id,program_id,log_date'});
+    if(error) throw error;
+    showStatus('saveStatus','Saved securely to your account.');
+    await loadProgress();
+  } catch(e) { showStatus('saveStatus',e.message,true); }
+  finally { $('saveDaily').disabled=false; }
+}
+async function loadProgress() {
+  if(!activeProgram) return;
+  const [{data:logs,error:le},{data:measurements,error:me}]=await Promise.all([
+    db.from('daily_logs').select('id,log_date,data').eq('owner_id',user.id).eq('program_id',activeProgram.id).order('log_date',{ascending:true}),
+    db.from('measurements').select('id,measured_on,value,unit').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric','waist').order('measured_on',{ascending:false})
+  ]);
+  if(le) throw le; if(me) throw me;
+  dailyRows=logs||[];
+  const weights=dailyRows.filter(r=>Number(r.data?.weight)>0);
+  const first=weights[0],last=weights[weights.length-1];
+  setTarget('startWeight',first?`${first.data.weight} kg`:'—');
+  setTarget('latestWeight',last?`${last.data.weight} kg`:'—');
+  $('weightChange').textContent=first&&last?`Change: ${(Number(last.data.weight)-Number(first.data.weight)).toFixed(1)} kg since first logged weight.`:'Log your morning weight to see your trend.';
+  $('logTable').innerHTML=dailyRows.slice(-14).reverse().map(r=>{
+    const d=r.data||{}, habits=HABIT_KEYS.filter(k=>d.habits?.[k]).length;
+    return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/7</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">No daily logs yet.</td></tr>';
+  $('waistHistory').innerHTML=measurements?.length?measurements.slice(0,8).map(m=>`${m.measured_on}: <b>${m.value} ${m.unit||'in'}</b>`).join('<br>'):'No waist measurements yet.';
+  const start=new Date(`${activeProgram.start_date}T00:00:00`);
+  const count=Math.min(60,Math.max(1,Math.floor((new Date(`${localDateString()}T00:00:00`)-start)/86400000)+1));
+  $('dayGrid').innerHTML=Array.from({length:count},(_,i)=>{
+    const date=new Date(start); date.setDate(start.getDate()+i);
+    const key=localDateString(date), done=dailyRows.some(r=>r.log_date===key && r.data?.habits && HABIT_KEYS.some(k=>r.data.habits[k]));
+    return `<button class="daydot ${done?'done':''} ${key===localDateString()?'current':''}" data-day="${key}" title="${key}">${i+1}</button>`;
+  }).join('');
+  document.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>{ $('logDate').value=b.dataset.day; switchTab('today'); loadDaily(b.dataset.day).catch(e=>showStatus('saveStatus',e.message,true)); }));
+}
+async function saveWaist() {
+  const date=$('waistDate').value, value=Number($('waistValue').value);
+  if(!date||!value||value<=0) { $('waistHistory').textContent='Enter a valid date and waist measurement.'; return; }
+  const {error}=await db.from('measurements').insert({
+    owner_id:user.id,program_id:activeProgram.id,measured_on:date,metric:'waist',value,unit:'in'
+  });
+  if(error) { $('waistHistory').textContent=error.message; return; }
+  setField('waistValue',''); await loadProgress(); await loadDaily($('logDate').value);
+}
+async function saveProgram() {
+  if(!activeProgram) return;
+  const targets={
+    calories:$('targetCalories').value.trim(),
+    protein:$('targetProtein').value.trim(),
+    steps:$('targetSteps').value.trim(),
+    sleep:$('targetSleep').value.trim()
+  };
+  const payload={
+    name:$('programName').value.trim()||'My program',
+    start_date:$('programStart').value,
+    end_date:$('programEnd').value||null,
+    meal_plan:$('mealPlan').value,
+    training_plan:$('trainingPlan').value,
+    targets
+  };
+  if(!payload.start_date) { $('dataStatus').textContent='A start date is required.'; return; }
+  const {data,error}=await db.from('programs').update(payload).eq('id',activeProgram.id).eq('owner_id',user.id).select('*').single();
+  if(error) { $('dataStatus').textContent=error.message; return; }
+  activeProgram=data;
+  accountPrograms=accountPrograms.map(p=>p.id===data.id?data:p);
+  renderProgramSelect(); renderProgram();
+  $('dataStatus').textContent='Program changes saved.';
+}
+async function createProgram() {
+  const name=prompt('Name your new program:');
+  if(!name?.trim()) return;
+  const {data,error}=await db.from('programs').insert({
+    owner_id:user.id,name:name.trim(),start_date:localDateString(),status:'active'
+  }).select('*').single();
+  if(error) { $('dataStatus').textContent=error.message; return; }
+  activeProgram=data; accountPrograms.push(data);
+  await db.from('user_settings').upsert({owner_id:user.id,active_program_id:data.id},{onConflict:'owner_id'});
+  renderProgramSelect(); renderProgram(); await loadDaily($('logDate').value); await loadProgress();
+  $('dataStatus').textContent='New program created.';
+}
+async function switchProgram(id) {
+  const chosen=accountPrograms.find(p=>p.id===id); if(!chosen) return;
+  activeProgram=chosen;
+  const {error}=await db.from('user_settings').upsert({owner_id:user.id,active_program_id:id},{onConflict:'owner_id'});
+  if(error) console.warn(error.message);
+  renderProgram(); await loadDaily($('logDate').value); await loadProgress();
+}
+function switchTab(id) {
+  document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t.dataset.tab===id));
+  ['today','progress','plan'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
+}
+async function initDashboard() {
+  $('logDate').value=localDateString(); $('waistDate').value=localDateString();
+  await loadPrograms();
+  await loadDaily($('logDate').value);
+  await loadProgress();
+  document.querySelectorAll('[data-habit]').forEach(el=>el.addEventListener('change',()=>renderHabits(currentHabitData())));
+}
+document.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>switchTab(tab.dataset.tab)));
+$('logDate').addEventListener('change',()=>loadDaily($('logDate').value).catch(e=>showStatus('saveStatus',e.message,true)));
+$('saveDaily').addEventListener('click',saveDaily);
+$('saveWaist').addEventListener('click',saveWaist);
+$('saveProgram').addEventListener('click',saveProgram);
+$('newProgram').addEventListener('click',createProgram);
+$('programSelect').addEventListener('change',e=>switchProgram(e.target.value));
 
 db.auth.onAuthStateChange((_event,session)=>{
   setTimeout(()=>loadAccount(session).catch(e=>showStatus('authStatus',e.message,true)),0);
