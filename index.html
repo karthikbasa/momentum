@@ -28,6 +28,71 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 .onboarding-card .actions{justify-content:space-between}
 .onboarding-card .actions #backStep{margin-right:auto}
 @media(max-width:700px){.auth-card,.onboarding-card{margin:4vh auto;padding:22px}}
+
+/* MOMENTUM UI refresh — minimal, premium, calm */
+:root{
+ --bg:#f6f7f5;--card:#fff;--ink:#17251e;--muted:#718078;--line:#e7ece8;
+ --green:#236b50;--green2:#edf5f0;--amber:#a56a19;--shadow:0 2px 12px rgba(22,40,30,.045);
+}
+body{background:var(--bg);font-size:14px;letter-spacing:-.01em}
+.wrap{max-width:1180px;padding:30px 28px 64px}
+.hero{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:18px;
+ box-shadow:none;padding:25px 28px;align-items:center}
+.hero .eyebrow{color:var(--muted);opacity:1}
+.hero h1{font-size:29px;letter-spacing:-.045em;margin:5px 0 4px;font-weight:750}
+.hero p{color:#52635a;font-size:14px}
+.hero .sync{color:var(--muted);font-size:12px}
+.hero-stat strong{font-size:26px;color:var(--green);letter-spacing:-.04em}
+.hero-stat span{color:var(--muted);font-size:12px}
+.workspace-meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:18px 2px 8px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#39966c;display:inline-block}
+.meta-divider{color:#c3ccc6}
+nav{gap:5px;margin:16px 0 20px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tab{border:0;background:transparent;color:#6d7a72;padding:9px 15px;border-radius:9px;font-size:13px}
+.tab:hover{background:#edf2ee;color:var(--ink)}
+.tab.active{background:var(--green2);color:var(--green);border:0}
+.grid{gap:16px}
+.card{border:1px solid var(--line);border-radius:15px;padding:21px;box-shadow:var(--shadow)}
+.card h2{font-size:16px;letter-spacing:-.025em;font-weight:700;margin-bottom:13px}
+.card h3{font-size:13px}
+.metrics{gap:10px}
+.metric{background:#fafbf9;border:1px solid #edf0ed;border-radius:12px;padding:14px}
+.metric b{font-size:21px;letter-spacing:-.035em;font-weight:720}
+.metric span{font-size:11px}
+.progress{height:6px;background:#edf1ee}
+.progress>i{background:#438565}
+.pill{background:#edf5f0;color:var(--green);font-size:11px;padding:5px 9px}
+.check{gap:10px;margin:11px 0;color:#29372f}
+.check input{accent-color:var(--green);width:16px;height:16px}
+input,select,textarea{border:1px solid #dce4de;border-radius:9px;background:#fff;padding:10px 11px;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:2px solid #d8e9df;border-color:#7ca68d}
+.field{gap:6px;margin:10px 0}
+.field label{font-size:11px;font-weight:650;letter-spacing:.015em;color:#748078}
+button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14px;font-size:12px}
+.primary{background:var(--green)}
+.secondary{background:#f0f4f1;color:var(--green)}
+.daydot{border-radius:8px;background:#fafbf9}
+.meal{border:1px solid var(--line);border-radius:11px}
+.notice{border-radius:10px}
+.footer{padding-top:16px;border-top:1px solid var(--line);font-size:11px}
+.actions{gap:9px}
+#today .card:first-child{padding:19px 21px}
+#today .card:first-child .metrics{margin-top:17px!important}
+#today .span-8{min-height:360px}
+#today .span-4 .metric{margin-bottom:14px!important}
+#today .span-4 .field input,#today .span-4 .field select{width:100%}
+#saveDaily{min-width:150px}
+@media(max-width:700px){
+ .wrap{padding:16px 13px 42px}
+ .hero{padding:20px;gap:14px}
+ .hero h1{font-size:26px}
+ .hero-stat strong{font-size:23px}
+ nav{overflow-x:auto;flex-wrap:nowrap}
+ .tab{white-space:nowrap}
+ .card{padding:17px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style>
 </head>
 <body><div class="wrap">
@@ -49,7 +114,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 
 <div id="appShell" class="hidden">
 <header class="hero"><div><div class="eyebrow" id="heroEyebrow">Your fitness journey</div><h1>MOMENTUM</h1><p>Build consistency. Measure progress.</p><div class="sync" id="syncStatus">Signed in · private account</div></div><div class="hero-stat"><strong id="heroDay">Your journey</strong><span id="heroDate">Ready when you are</span></div></header>
-<div class="notice" style="margin:14px 0">Your account and onboarding are connected. The dashboard layout is preserved; its controls will be activated when the Supabase data adapter is added in the next implementation step. The legacy Google Sheets sync has been removed.</div><div class="actions" style="justify-content:flex-end"><button class="secondary" id="signOut">Sign out</button></div>
+<div class="workspace-meta"><span class="live-dot"></span> Private workspace <span class="meta-divider">·</span> Your first program</div><div class="actions" style="justify-content:flex-end"><button class="secondary" id="signOut">Sign out</button></div>
 <nav><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Program & meal plan</button></nav>
 
 <section id="today"><div class="grid">
@@ -80,7 +145,16 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 <div class="footer">MOMENTUM · Build consistency. Measure progress.</div></div></div>
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+// Simple section navigation; data persistence is wired in the next implementation stage.
+document.querySelectorAll('[data-tab]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab]').forEach(item => item.classList.toggle('active', item === tab));
+    ['today','progress','plan'].forEach(id => $(id).classList.toggle('hidden', id !== tab.dataset.tab));
+  });
+});
+
+</script>
 <script>
 const SUPABASE_URL = 'https://qdjzeadpkltglhspekpi.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_otAOJYt4ZGVyx5MNiCDaFA_k4qKZhFf';
