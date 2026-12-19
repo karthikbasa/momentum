@@ -94,6 +94,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
       const url = $('projectUrl').value.trim();
       const key = $('publishableKey').value.trim();
       if (!url || !key) throw new Error('Enter the project URL and publishable key.');
+      try { sessionStorage.setItem('momentum_rls_project_url', url); sessionStorage.setItem('momentum_rls_publishable_key', key); } catch (_) {}
       client = window.supabase.createClient(url, key, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
       await updateAuth();
       client.auth.onAuthStateChange((_event, session) => {
@@ -201,6 +202,25 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f6;padding:12px;
     add('Composite ownership constraints','manual','Try creating a meal using your own program_id but the other account’s nutrition_plan_id, or an exercise using a workout_day_id from the other account. Both must fail.');
     say('recordStatus','Tests complete. Review results below. Temporary records are not automatically deleted.');
   };
+
+  // Reconnect after OAuth returns to this page using saved public config.
+  (async () => {
+    try {
+      const savedUrl = sessionStorage.getItem('momentum_rls_project_url');
+      const savedKey = sessionStorage.getItem('momentum_rls_publishable_key');
+      if (savedUrl && savedKey) {
+        $('projectUrl').value = savedUrl;
+        $('publishableKey').value = savedKey;
+        client = window.supabase.createClient(savedUrl, savedKey, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+        await updateAuth();
+        client.auth.onAuthStateChange((_event, session) => {
+          user = session?.user || null;
+          say('authStatus', user ? `Signed in: ${user.email || user.id}\nUser ID: ${user.id}` : 'Connected. Not signed in.');
+          refreshButtons();
+        });
+      }
+    } catch (e) { say('authStatus', `Automatic reconnect failed: ${e.message || e}`); }
+  })();
 
   // Cleanup owned test program and all cascaded records
   const cleanup = document.createElement('button');
