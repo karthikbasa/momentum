@@ -327,8 +327,8 @@ async function next() {
       }
       await saveProfile();
     }
-    if (currentStep===1 && !draft.primary_goal) {
-      showStatus('onboardingStatus','Choose a primary goal to continue.',true); return;
+    if (currentStep===1 && (!draft.program_name?.trim() || !draft.program_start_date || !draft.primary_goal)) {
+      showStatus('onboardingStatus','Enter a program name, choose its start date, and select a primary goal.',true); return;
     }
     await saveDraft();
     if (currentStep===steps.length-1) return await completeOnboarding();
