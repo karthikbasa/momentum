@@ -120,9 +120,9 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <section id="today"><div class="grid">
 <div class="card span-12"><div class="dayrow"><div><h2 style="margin-bottom:2px">Daily check-in</h2><div class="small">Choose the date you're logging.</div></div><input id="logDate" type="date"></div>
 <div class="metrics" style="margin-top:14px"><div class="metric"><span>Daily calories guide</span><b id="calorieTarget">2,000–2,150</b><span>Program target</span></div><div class="metric"><span>Protein target</span><b id="proteinTarget">150–165g</b><span>Daily</span></div><div class="metric"><span>Steps target</span><b id="stepsTarget">8–10k</b><span>Daily</span></div><div class="metric"><span>Sleep target</span><b id="sleepTarget">7–9h</b><span>Nightly</span></div></div></div>
-<div class="card span-8"><div class="dayrow"><h2>Today's habits</h2><span class="pill" id="habitCount">0 / 7 complete</span></div><div class="progress"><i id="habitBar"></i></div><div id="habits" style="margin-top:12px">
-<label class="check"><input type="checkbox" data-habit="protein"> Hit my protein target</label><label class="check"><input type="checkbox" data-habit="calories"> Stayed within my calorie range</label><label class="check"><input type="checkbox" data-habit="workout"> Completed scheduled workout / recovery</label><label class="check"><input type="checkbox" data-habit="steps"> Hit my step goal</label><label class="check"><input type="checkbox" data-habit="water"> Hydrated consistently</label><label class="check"><input type="checkbox" data-habit="sleep"> Got 7–9 hours of sleep</label></div></div>
-<div class="card span-8" id="mealAdherenceCard"><div class="dayrow"><h2>Meal plan check-in</h2><span class="small">Mark how each planned meal went.</span></div><div id="mealAdherenceList"><p class="small">Loading your meals…</p></div></div>
+<div class="card span-8" id="mealAdherenceCard"><div class="dayrow"><h2>Meal plan check-in</h2><span class="small">Mark how each planned meal went.</span></div><div id="mealAdherenceList"><p class="small">Loading your meals…</p></div><p class="small">Meal statuses are saved when you save the daily check-in.</p></div>
+<div class="card span-8"><div class="dayrow"><h2>Daily habits</h2><span class="pill" id="habitCount">0 / 4 complete</span></div><div class="progress"><i id="habitBar"></i></div><p class="small">Track the everyday behaviours that support your programme.</p><div id="habits" style="margin-top:12px">
+<label class="check"><input type="checkbox" data-habit="workout"> Completed scheduled workout / recovery</label><label class="check"><input type="checkbox" data-habit="steps"> Hit my step goal</label><label class="check"><input type="checkbox" data-habit="water"> Hydrated consistently</label><label class="check"><input type="checkbox" data-habit="sleep"> Got 7–9 hours of sleep</label></div></div>
 <div class="card span-4"><h2>Quick numbers</h2><div class="metric" style="margin-bottom:12px"><span>Latest waist measurement</span><b id="todayWaist">—</b><span>Weekly check-in · at navel</span></div>
 <div class="field"><label for="weight">Morning weight (kg)</label><input id="weight" type="number" min="0" step=".1" placeholder="e.g. 82.7"></div><div class="field"><label for="steps">Steps</label><input id="steps" type="number" min="0" step="1" placeholder="e.g. 8500"></div><div class="field"><label for="sleep">Sleep (hours)</label><input id="sleep" type="number" min="0" max="24" step=".1" placeholder="e.g. 7.5"></div><div class="field"><label for="training">Training</label><select id="training"><option value="">Select</option><option>Upper body</option><option>Lower body</option><option>Walk / recovery</option><option>Rest day</option><option>Other</option></select></div><div class="field"><label for="notes">Notes</label><textarea id="notes" placeholder="Energy, hunger, workout performance…"></textarea></div><div class="actions"><button class="primary" id="saveDaily">Save today's log</button></div><div class="small" id="saveStatus" aria-live="polite"></div></div>
 </div></section>
@@ -420,7 +420,7 @@ $('signOut')?.addEventListener('click', async()=>{ await db.auth.signOut(); loca
 let activeProgram = null;
 let accountPrograms = [];
 let dailyRows = [];
-const HABIT_KEYS = ['protein','calories','workout','steps','water','sleep'];
+const HABIT_KEYS = ['workout','steps','water','sleep'];
 
 function localDateString(d=new Date()) {
   const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
@@ -593,7 +593,7 @@ async function loadProgress() {
   $('weightChange').textContent=first&&last?`Change: ${(Number(last.value)-Number(first.value)).toFixed(1)} kg since first logged weight.`:'Log your morning weight to see your trend.';
   $('logTable').innerHTML=dailyRows.slice(-14).reverse().map(r=>{
     const d=r.data||{}, habits=HABIT_KEYS.filter(k=>d.habits?.[k]).length;
-    return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/7</td></tr>`;
+    return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/4</td></tr>`;
   }).join('') || '<tr><td colspan="6" class="muted">No daily logs yet.</td></tr>';
   $('waistHistory').innerHTML=waists?.length?waists.slice(0,8).map(m=>`${m.measured_on}: <b>${m.value} ${m.unit||'in'}</b>`).join('<br>'):'No waist measurements yet.';
   const start=new Date(`${activeProgram.start_date}T00:00:00`), today=new Date(`${localDateString()}T00:00:00`);
@@ -601,7 +601,7 @@ async function loadProgress() {
   const lastDay=end&&end<today?end:today, count=Math.max(0,Math.min(60,Math.floor((lastDay-start)/86400000)+1));
   $('dayGrid').innerHTML=count?Array.from({length:count},(_,i)=>{
     const date=new Date(start); date.setDate(start.getDate()+i);
-    const key=localDateString(date), done=dailyRows.some(r=>r.log_date===key && r.data?.habits && HABIT_KEYS.some(k=>r.data.habits[k]));
+    const key=localDateString(date), done=dailyRows.some(r=>r.log_date===key && ((r.data?.habits && HABIT_KEYS.some(k=>r.data.habits[k])) || Object.values(r.data?.meal_adherence||{}).some(v=>!!v?.status)));
     return `<button class="daydot ${done?'done':''} ${key===localDateString()?'current':''}" data-day="${key}" title="${key}">${i+1}</button>`;
   }).join(''):'<p class="small">Your program calendar begins on the selected start date.</p>';
   document.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>{ $('logDate').value=b.dataset.day; switchTab('today'); loadDaily(b.dataset.day).catch(e=>showStatus('saveStatus',e.message,true)); }));
