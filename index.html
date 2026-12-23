@@ -444,6 +444,7 @@ async function loadPrograms() {
   }
   renderProgramSelect();
   renderProgram();
+  window.dispatchEvent(new Event('momentum:program-ready'));
 }
 function renderProgramSelect() {
   $('programSelect').innerHTML=accountPrograms.map(p=>`<option value="${p.id}">${safeText(p.name)}</option>`).join('');
@@ -622,7 +623,7 @@ async function switchProgram(id) {
   activeProgram=chosen;
   const {error}=await db.from('user_settings').upsert({owner_id:user.id,active_program_id:id},{onConflict:'owner_id'});
   if(error) console.warn(error.message);
-  renderProgram(); await loadDaily($('logDate').value); await loadProgress();
+  renderProgram(); window.dispatchEvent(new Event('momentum:program-ready')); await loadDaily($('logDate').value); await loadProgress();
 }
 function switchTab(id) {
   document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t.dataset.tab===id));
