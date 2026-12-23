@@ -3,6 +3,7 @@
   const byId = id => document.getElementById(id);
   let templates = [];
   let selectedTemplate = null;
+  let changingPlan = false;
   const context = () => window.MomentumBuilderContext || {};
   const dbClient = () => context().db;
   const currentUser = () => context().getUser?.();
@@ -131,6 +132,7 @@
       if (exerciseError) throw exerciseError;
       exercises = data || [];
     }
+    changingPlan = false;
     byId('gtBuilderSetup').classList.add('hidden');
     renderSavedPlanView(plan, days || [], exercises, program);
     return true;
@@ -140,16 +142,24 @@
   function renderSavedPlanView(plan, days, exercises, program) {
     const host = byId('gtSavedPlan');
     host.innerHTML = `
-      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><span class="pill">Saved</span></div>
+      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><div class="actions"><button class="secondary" type="button" id="gtEditPlan">Edit plan</button><button class="secondary" type="button" id="gtChangePlan">Change plan</button><span class="pill">Saved</span></div></div>
       <h3>${esc(plan.name)}</h3><p class="small">${esc(plan.description || '')}</p>
       ${days.map(day => `
         <section class="meal">
           <div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(day.session_type || 'Training')} · ${esc(day.duration_minutes || '—')} min</span></div>
           <ul>${exercises.filter(ex => ex.workout_day_id === day.id).map(ex => `<li>${esc(ex.name)} · ${ex.sets != null ? esc(ex.sets)+' sets' : ''} ${esc(ex.reps || (ex.duration_seconds ? ex.duration_seconds+' sec' : ''))}${ex.notes ? ' — '+esc(ex.notes) : ''}</li>`).join('')}</ul>
         </section>`).join('')}
-      <div class="actions"><button class="secondary" type="button" id="gtEditPlan">Edit plan</button></div>
-      <p class="small">Your saved plan is programme-specific. Choose Edit plan when you want to make changes.</p>`;
+      <p class="small">Your saved plan is programme-specific. Edit its details or choose a different template when your routine changes.</p>`;
     byId('gtEditPlan').addEventListener('click', () => renderSavedPlanEditor(plan, days, exercises, program));
+    byId('gtChangePlan').addEventListener('click', () => {
+      changingPlan = true;
+      byId('gtSavedPlan').innerHTML = '';
+      byId('gtBuilderSetup').classList.remove('hidden');
+      byId('gtStatus').textContent = 'Choose a new template. Your current plan will remain unchanged until you confirm the replacement.';
+      byId('gtFind').insertAdjacentHTML('afterend','<button class="secondary" type="button" id="gtCancelChange" style="margin-left:8px">Keep current plan</button>');
+      byId('gtCancelChange').addEventListener('click', () => loadSavedPlan());
+      showMatches();
+    });
   }
 
   function renderSavedPlanEditor(plan, days, exercises, program) {
@@ -315,13 +325,41 @@
       const { data: existing, error: lookupError } = await dbClient().from('training_plans')
         .select('id').eq('owner_id',user.id).eq('program_id',activeProgram.id).limit(1).maybeSingle();
       if (lookupError) throw lookupError;
-      if (existing) throw new Error('This programme already has a structured training plan. Editing or replacing an existing plan will be added in the next builder step; your current plan has not been changed.');
+      if (existing && !changingPlan) throw new Error('A training plan already exists. Use Change plan from the saved plan view.');
+      if (existing && !confirm('Replace the current training plan with "' + selectedTemplate.name + '"? This removes its current workout days and exercise list. Continue?')) {
+        button.disabled = false;
+        byId('gtStatus').textContent = 'Your current plan was kept.';
+        return;
+      }
       const d = selectedTemplate.template_data || {};
-      const { data: plan, error: planError } = await dbClient().from('training_plans').insert({
-        owner_id:user.id, program_id:activeProgram.id, name:selectedTemplate.name,
-        description:selectedTemplate.description || '', notes:'Created from a Momentum training template. This is an independent programme copy.'
-      }).select('id').single();
-      if (planError) throw planError;
+      let plan;
+      if (existing) {
+        const {data:oldDays,error:oldDaysError}=await dbClient().from('workout_days').select('id')
+          .eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('training_plan_id',existing.id);
+        if(oldDaysError) throw oldDaysError;
+        const oldIds=(oldDays||[]).map(day=>day.id);
+        if(oldIds.length) {
+          const {error:deleteExercisesError}=await dbClient().from('exercises').delete()
+            .eq('owner_id',user.id).eq('program_id',activeProgram.id).in('workout_day_id',oldIds);
+          if(deleteExercisesError) throw deleteExercisesError;
+          const {error:deleteDaysError}=await dbClient().from('workout_days').delete()
+            .eq('owner_id',user.id).eq('program_id',activeProgram.id).in('id',oldIds);
+          if(deleteDaysError) throw deleteDaysError;
+        }
+        const {data:updatedPlan,error:planError}=await dbClient().from('training_plans').update({
+          name:selectedTemplate.name,description:selectedTemplate.description||'',
+          notes:'Replaced from a Momentum training template.',updated_at:new Date().toISOString()
+        }).eq('id',existing.id).eq('owner_id',user.id).eq('program_id',activeProgram.id).select('id').single();
+        if(planError) throw planError;
+        plan=updatedPlan;
+      } else {
+        const { data:createdPlan, error:planError } = await dbClient().from('training_plans').insert({
+          owner_id:user.id, program_id:activeProgram.id, name:selectedTemplate.name,
+          description:selectedTemplate.description || '', notes:'Created from a Momentum training template. This is an independent programme copy.'
+        }).select('id').single();
+        if (planError) throw planError;
+        plan=createdPlan;
+      }
       for (let i=0; i<(d.days || []).length; i++) {
         const day = d.days[i];
         const { data: workout, error: dayError } = await dbClient().from('workout_days').insert({
@@ -342,6 +380,7 @@
           if (exerciseError) throw exerciseError;
         }
       }
+      changingPlan = false;
       byId('gtStatus').textContent = 'Training plan saved to ' + activeProgram.name + '.';
       await loadSavedPlan();
     } catch (error) {
