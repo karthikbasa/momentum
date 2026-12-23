@@ -133,6 +133,7 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <div class="card span-6"><h2>Weight trend</h2><div class="metrics"><div class="metric"><span>Starting weight</span><b id="startWeight">—</b></div><div class="metric"><span>Latest weight</span><b id="latestWeight">—</b></div></div><p class="small" id="weightChange">Log your morning weight to see your trend.</p><div class="trend-chart" id="weightChart" aria-label="Weight trend chart"></div></div>
 <div class="card span-6"><h2>Waist measurements</h2><div class="field"><label>Measurement date</label><input type="date" id="waistDate"></div><div class="field"><label>Waist at navel (inches)</label><input type="number" id="waistValue" min="0" step=".1" placeholder="e.g. 36.5"></div><div class="actions"><button class="primary" id="saveWaist">Save measurement</button></div><div id="waistHistory" class="small" style="margin-top:12px"></div><div class="trend-chart" id="waistChart" aria-label="Waist measurement trend chart"></div></div>
 <div class="card span-12"><div class="dayrow"><h2>Last 7 days</h2><span class="small" id="weeklyRange">Weekly consistency snapshot</span></div><div class="metrics" style="margin-top:12px"><div class="metric"><span>Average weight</span><b id="weeklyAvgWeight">—</b><span>From logged weigh-ins</span></div><div class="metric"><span>Waist change</span><b id="weeklyWaistChange">—</b><span>First to latest this week</span></div><div class="metric"><span>Workout days</span><b id="weeklyWorkoutDays">0</b><span>Logged training days</span></div><div class="metric"><span>Meal adherence</span><b id="weeklyMealAdherence">—</b><span id="weeklyMealDetail">Based on logged meals</span></div></div><p class="small" id="weeklyHabitSummary" style="margin:14px 0 0">Habit completion: —</p></div>
+<div class="card span-12"><h2>Progress insights</h2><div id="progressInsights" class="small">Your progress insights will appear as you log data.</div></div>
 <div class="card span-12"><h2>Recent daily logs</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Weight</th><th>Steps</th><th>Sleep</th><th>Training</th><th>Habits</th></tr></thead><tbody id="logTable"></tbody></table></div></div>
 </div></section>
 
@@ -597,6 +598,30 @@ function renderTrendChart(hostId, rows, unit) {
   const circles=coords.map(p=>'<circle class="trend-point" cx="'+p.x+'" cy="'+p.y+'" r="4"><title>'+p.p.measured_on+': '+Number(p.p.value).toFixed(1)+' '+unit+'</title></circle>').join('');
   host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+unit+' over time">'+grid+'<path class="trend-line" d="'+path+'"/>'+circles+'<text class="axis-label" x="'+left+'" y="'+(H-7)+'">'+dateLabel(labels[0].measured_on)+'</text><text class="axis-label" text-anchor="end" x="'+(W-right)+'" y="'+(H-7)+'">'+dateLabel(labels[1].measured_on)+'</text><text class="axis-label" x="0" y="'+(top+4)+'">'+max.toFixed(1)+'</text><text class="axis-label" x="0" y="'+(H-bottom)+'">'+min.toFixed(1)+'</text></svg>';
 }
+function renderProgressInsights(logs, weights, waists) {
+  const notes=[];
+  const sortedWeights=(weights||[]).slice().sort((a,b)=>String(a.measured_on).localeCompare(String(b.measured_on)));
+  const sortedWaists=(waists||[]).slice().sort((a,b)=>String(a.measured_on).localeCompare(String(b.measured_on)));
+  if(sortedWeights.length>=2) {
+    const first=sortedWeights[0],last=sortedWeights[sortedWeights.length-1];
+    const delta=Number(last.value)-Number(first.value);
+    notes.push('Weight is '+(delta<0?'down ':delta>0?'up ':'unchanged at ')+Math.abs(delta).toFixed(1)+' kg compared with your first logged measurement ('+first.measured_on+').');
+  } else notes.push('Add another weight measurement to establish a weight trend.');
+  if(sortedWaists.length>=2) {
+    const delta=Number(sortedWaists[sortedWaists.length-1].value)-Number(sortedWaists[0].value);
+    notes.push('Waist is '+(delta<0?'down ':delta>0?'up ':'unchanged at ')+Math.abs(delta).toFixed(1)+' in compared with your first measurement.');
+  } else notes.push('Add a second waist measurement to see how your waist is changing.');
+  const today=new Date(localDateString()+'T00:00:00');
+  const weekStart=new Date(today); weekStart.setDate(weekStart.getDate()-6);
+  const priorStart=new Date(today); priorStart.setDate(priorStart.getDate()-13);
+  const key=d=>localDateString(d);
+  const current=(logs||[]).filter(r=>r.log_date>=key(weekStart)&&r.log_date<=key(today));
+  const prior=(logs||[]).filter(r=>r.log_date>=key(priorStart)&&r.log_date<key(weekStart));
+  const currentDays=current.filter(r=>HABIT_KEYS.some(k=>r.data?.habits?.[k])).length;
+  const priorDays=prior.filter(r=>HABIT_KEYS.some(k=>r.data?.habits?.[k])).length;
+  if(current.length||prior.length) notes.push('Daily check-ins with at least one habit completed: '+currentDays+' this week versus '+priorDays+' in the previous 7 days.');
+  $('progressInsights').innerHTML=notes.map(s=>'<p style="margin:7px 0">• '+s+'</p>').join('');
+}
 function renderWeeklySummary(logs, weights, waists) {
   const today=new Date(localDateString()+'T00:00:00');
   const start=new Date(today); start.setDate(start.getDate()-6);
@@ -646,6 +671,7 @@ async function loadProgress() {
   renderTrendChart('weightChart',weights||[],'kg');
   renderTrendChart('waistChart',waists||[],'in');
   renderWeeklySummary(dailyRows,weights||[],waists||[]);
+  renderProgressInsights(dailyRows,weights||[],waists||[]);
   $('logTable').innerHTML=dailyRows.slice(-14).reverse().map(r=>{
     const d=r.data||{}, habits=HABIT_KEYS.filter(k=>d.habits?.[k]).length;
     return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/4</td></tr>`;
