@@ -164,6 +164,7 @@
       fibre_target_g:num($('gn-fibre_target_g').value)||null,
       updated_at:new Date().toISOString()
     };
+    if (existingPlan && !confirm('Replace the current nutrition plan and its meals with these changes? This will remove the current meal list for this programme. Continue?')) return;
     button.disabled=true; status.textContent='Saving nutrition plan…';
     try {
       let planId=existingPlan?.id;
