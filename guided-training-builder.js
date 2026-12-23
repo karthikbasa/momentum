@@ -132,14 +132,148 @@
       exercises = data || [];
     }
     byId('gtBuilderSetup').classList.add('hidden');
-    byId('gtSavedPlan').innerHTML = `
-      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><span class="pill">Saved</span></div>
-      <h3>${esc(plan.name)}</h3><p class="small">${esc(plan.description || '')}</p>
-      ${(days || []).map(day=>`
-        <div class="meal"><div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(day.session_type || 'Training')} · ${esc(day.duration_minutes || '—')} min</span></div>
-        <ul>${exercises.filter(ex=>ex.workout_day_id===day.id).map(ex=>`<li>${esc(ex.name)} · ${ex.sets ? esc(ex.sets)+' sets' : ''} ${esc(ex.reps || (ex.duration_seconds ? ex.duration_seconds+' sec' : ''))}</li>`).join('')}</ul></div>`).join('')}
-      <p class="small">Your plan is stored independently for this programme. Plan editing and replacement controls are coming in the next step.</p>`;
+    renderSavedPlanEditor(plan, days || [], exercises, program);
     return true;
+  }
+
+
+  function renderSavedPlanEditor(plan, days, exercises, program) {
+    const host = byId('gtSavedPlan');
+    host.innerHTML = `
+      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><span class="pill">Saved</span></div>
+      <div class="field"><label for="gtPlanName">Plan name</label><input id="gtPlanName" value="${esc(plan.name)}"></div>
+      <div class="field"><label for="gtPlanDescription">Description</label><textarea id="gtPlanDescription">${esc(plan.description || '')}</textarea></div>
+      <div id="gtEditorDays">${days.map((day, index) => `
+        <section class="meal" data-day-id="${day.id}">
+          <div class="grid">
+            <div class="span-6 field"><label>Workout day</label><input data-day-name value="${esc(day.name)}"></div>
+            <div class="span-6 field"><label>Session type</label><input data-day-type value="${esc(day.session_type || 'training')}"></div>
+            <div class="span-4 field"><label>Duration (minutes)</label><input data-day-duration type="number" min="1" value="${esc(day.duration_minutes || 45)}"></div>
+          </div>
+          <div class="dayrow"><h3>Exercises</h3><button class="secondary" type="button" data-add-exercise>Add exercise</button></div>
+          <div data-exercises>${exercises.filter(ex=>ex.workout_day_id===day.id).map(ex=>exerciseEditorRow(ex)).join('')}</div>
+          <div class="actions"><button class="danger" type="button" data-delete-day>Remove workout day</button></div>
+        </section>`).join('')}</div>
+      <div class="actions"><button class="secondary" type="button" id="gtAddDay">Add workout day</button><button class="primary" type="button" id="gtSaveEdits">Save changes</button></div>
+      <p class="small">Changes are saved to this programme only. Removing a day also removes its exercises.</p>
+      <p class="small" id="gtEditStatus" aria-live="polite"></p>`;
+    host.querySelectorAll('[data-add-exercise]').forEach(button => button.addEventListener('click', () => {
+      const list = button.closest('[data-day-id]').querySelector('[data-exercises]');
+      list.insertAdjacentHTML('beforeend', exerciseEditorRow({name:'',sets:3,reps:'8-12',duration_seconds:null,rest_seconds:60,notes:''}));
+    }));
+    host.querySelectorAll('[data-delete-day]').forEach(button => button.addEventListener('click', () => {
+      if (confirm('Remove this workout day and all its exercises?')) button.closest('[data-day-id]').remove();
+    }));
+    host.querySelectorAll('[data-remove-exercise]').forEach(button => button.addEventListener('click', () => button.closest('[data-exercise-row]').remove()));
+    byId('gtAddDay').addEventListener('click', () => {
+      const id = 'new-' + Math.random().toString(36).slice(2);
+      byId('gtEditorDays').insertAdjacentHTML('beforeend', `
+        <section class="meal" data-day-id="${id}">
+          <div class="grid">
+            <div class="span-6 field"><label>Workout day</label><input data-day-name value="New workout day"></div>
+            <div class="span-6 field"><label>Session type</label><input data-day-type value="training"></div>
+            <div class="span-4 field"><label>Duration (minutes)</label><input data-day-duration type="number" min="1" value="45"></div>
+          </div>
+          <div class="dayrow"><h3>Exercises</h3><button class="secondary" type="button" data-add-exercise>Add exercise</button></div>
+          <div data-exercises></div><div class="actions"><button class="danger" type="button" data-delete-day>Remove workout day</button></div>
+        </section>`);
+      const section = byId('gtEditorDays').lastElementChild;
+      section.querySelector('[data-add-exercise]').addEventListener('click', () => section.querySelector('[data-exercises]').insertAdjacentHTML('beforeend', exerciseEditorRow({name:'',sets:3,reps:'8-12',rest_seconds:60})));
+      section.querySelector('[data-delete-day]').addEventListener('click', () => { if(confirm('Remove this workout day and all its exercises?')) section.remove(); });
+    });
+    byId('gtSaveEdits').addEventListener('click', () => savePlanEdits(plan.id, days, program));
+  }
+
+  function exerciseEditorRow(ex) {
+    return `<div class="meal" data-exercise-row data-exercise-id="${esc(ex.id || '')}">
+      <div class="grid">
+        <div class="span-6 field"><label>Exercise</label><input data-ex-name value="${esc(ex.name)}"></div>
+        <div class="span-3 field"><label>Sets</label><input data-ex-sets type="number" min="0" value="${esc(ex.sets ?? '')}"></div>
+        <div class="span-3 field"><label>Reps</label><input data-ex-reps value="${esc(ex.reps ?? '')}"></div>
+        <div class="span-3 field"><label>Duration (seconds)</label><input data-ex-duration type="number" min="0" value="${esc(ex.duration_seconds ?? '')}"></div>
+        <div class="span-3 field"><label>Rest (seconds)</label><input data-ex-rest type="number" min="0" value="${esc(ex.rest_seconds ?? '')}"></div>
+        <div class="span-6 field"><label>Notes</label><input data-ex-notes value="${esc(ex.notes || '')}"></div>
+      </div><button class="danger" type="button" data-remove-exercise>Remove exercise</button>
+    </div>`;
+  }
+
+  async function savePlanEdits(planId, originalDays, program) {
+    const user = currentUser();
+    const status = byId('gtEditStatus');
+    const button = byId('gtSaveEdits');
+    if (!user || !program) return;
+    button.disabled = true;
+    status.textContent = 'Saving changes…';
+    try {
+      const {error:planError} = await dbClient().from('training_plans').update({
+        name:byId('gtPlanName').value.trim(),
+        description:byId('gtPlanDescription').value.trim(),
+        updated_at:new Date().toISOString()
+      }).eq('id',planId).eq('owner_id',user.id).eq('program_id',program.id);
+      if (planError) throw planError;
+      const sections = [...byId('gtEditorDays').querySelectorAll('[data-day-id]')];
+      const retainedIds = sections.map(section=>section.dataset.dayId).filter(id=>!id.startsWith('new-'));
+      for (const oldDay of originalDays) {
+        if (!retainedIds.includes(oldDay.id)) {
+          const {error} = await dbClient().from('exercises').delete().eq('owner_id',user.id).eq('program_id',program.id).eq('workout_day_id',oldDay.id);
+          if (error) throw error;
+          const {error:dayDeleteError} = await dbClient().from('workout_days').delete().eq('id',oldDay.id).eq('owner_id',user.id).eq('program_id',program.id);
+          if (dayDeleteError) throw dayDeleteError;
+        }
+      }
+      for (let i=0;i<sections.length;i++) {
+        const section=sections[i], dayId=section.dataset.dayId;
+        const dayPayload={
+          name:section.querySelector('[data-day-name]').value.trim() || 'Workout day',
+          session_type:section.querySelector('[data-day-type]').value.trim() || 'training',
+          duration_minutes:Number(section.querySelector('[data-day-duration]').value)||45,
+          sort_order:i+1, updated_at:new Date().toISOString()
+        };
+        let actualDayId=dayId;
+        if (dayId.startsWith('new-')) {
+          const {data,error}=await dbClient().from('workout_days').insert({
+            ...dayPayload,owner_id:user.id,program_id:program.id,training_plan_id:planId
+          }).select('id').single();
+          if(error) throw error;
+          actualDayId=data.id;
+        } else {
+          const {error}=await dbClient().from('workout_days').update(dayPayload)
+            .eq('id',dayId).eq('owner_id',user.id).eq('program_id',program.id);
+          if(error) throw error;
+        }
+        const rows=[...section.querySelectorAll('[data-exercise-row]')];
+        const keptExerciseIds=rows.map(row=>row.dataset.exerciseId).filter(Boolean);
+        const {data:existingExercises,error:fetchError}=await dbClient().from('exercises').select('id')
+          .eq('owner_id',user.id).eq('program_id',program.id).eq('workout_day_id',actualDayId);
+        if(fetchError) throw fetchError;
+        for(const existing of existingExercises||[]) if(!keptExerciseIds.includes(existing.id)) {
+          const {error}=await dbClient().from('exercises').delete().eq('id',existing.id).eq('owner_id',user.id).eq('program_id',program.id);
+          if(error) throw error;
+        }
+        for(let j=0;j<rows.length;j++) {
+          const row=rows[j];
+          const value=selector=>row.querySelector(selector).value;
+          const payload={
+            name:value('[data-ex-name]').trim() || 'Exercise',
+            sets:value('[data-ex-sets]')===''?null:Number(value('[data-ex-sets]')),
+            reps:value('[data-ex-reps]').trim() || null,
+            duration_seconds:value('[data-ex-duration]')===''?null:Number(value('[data-ex-duration]')),
+            rest_seconds:value('[data-ex-rest]')===''?null:Number(value('[data-ex-rest]')),
+            notes:value('[data-ex-notes]').trim(),sort_order:j+1,updated_at:new Date().toISOString()
+          };
+          const exerciseId=row.dataset.exerciseId;
+          const result=exerciseId
+            ? await dbClient().from('exercises').update(payload).eq('id',exerciseId).eq('owner_id',user.id).eq('program_id',program.id)
+            : await dbClient().from('exercises').insert({...payload,owner_id:user.id,program_id:program.id,workout_day_id:actualDayId});
+          if(result.error) throw result.error;
+        }
+      }
+      status.textContent='Training plan changes saved.';
+      await loadSavedPlan();
+    } catch(error) {
+      status.textContent='Save incomplete: '+(error.message||'Please try again.');
+      button.disabled=false;
+    }
   }
 
   async function applyTemplate() {
