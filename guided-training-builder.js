@@ -26,7 +26,7 @@
     if (!host || host.dataset.mounted) return;
     host.dataset.mounted = 'true';
     host.innerHTML = `
-      <div class="dayrow"><div><h2>Build your training plan</h2><p class="small">Choose a training style and we'll suggest a structure that fits your week.</p></div><span class="pill">Guided setup</span></div>
+      <div id="gtSavedPlan"></div><div id="gtBuilderSetup"><div class="dayrow"><div><h2>Build your training plan</h2><p class="small">Choose a training style and we'll suggest a structure that fits your week.</p></div><span class="pill">Guided setup</span></div>
       <div class="grid">
         <div class="span-6 field"><label for="gtStyle">Training style</label><select id="gtStyle">${styles.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
         <div class="span-6 field"><label for="gtDays">Days available per week</label><select id="gtDays"><option value="2">2 days</option><option value="3" selected>3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option></select></div>
@@ -37,9 +37,10 @@
       <div class="actions"><button class="primary" id="gtFind">Find suitable plans</button></div>
       <div id="gtResults" style="margin-top:16px"></div>
       <div id="gtPreview" style="margin-top:16px"></div>
-      <p class="small" id="gtStatus" aria-live="polite"></p>`;
+      <p class="small" id="gtStatus" aria-live="polite"></p></div>`;
     byId('gtFind').addEventListener('click', showMatches);
     loadTemplates();
+    loadSavedPlan();
   }
 
   async function loadTemplates() {
@@ -99,6 +100,47 @@
     byId('gtApply').addEventListener('click', applyTemplate);
   }
 
+  async function loadSavedPlan() {
+    const user = currentUser();
+    const program = currentProgram();
+    if (!user || !program || !byId('gtSavedPlan')) return;
+    const { data: plan, error } = await dbClient().from('training_plans')
+      .select('id,name,description,notes').eq('owner_id',user.id).eq('program_id',program.id)
+      .limit(1).maybeSingle();
+    if (error) {
+      byId('gtSavedPlan').innerHTML = '<div class="notice">Could not load saved training plan: ' + esc(error.message) + '</div>';
+      return;
+    }
+    if (!plan) {
+      byId('gtSavedPlan').innerHTML = '';
+      byId('gtBuilderSetup').classList.remove('hidden');
+      return;
+    }
+    const { data: days, error: dayError } = await dbClient().from('workout_days')
+      .select('id,name,session_type,duration_minutes,sort_order')
+      .eq('owner_id',user.id).eq('program_id',program.id).eq('training_plan_id',plan.id)
+      .order('sort_order');
+    if (dayError) throw dayError;
+    const dayIds = (days || []).map(d=>d.id);
+    let exercises = [];
+    if (dayIds.length) {
+      const { data, error: exerciseError } = await dbClient().from('exercises')
+        .select('workout_day_id,name,sets,reps,duration_seconds,sort_order')
+        .eq('owner_id',user.id).eq('program_id',program.id).in('workout_day_id',dayIds)
+        .order('sort_order');
+      if (exerciseError) throw exerciseError;
+      exercises = data || [];
+    }
+    byId('gtBuilderSetup').classList.add('hidden');
+    byId('gtSavedPlan').innerHTML = `
+      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><span class="pill">Saved</span></div>
+      <h3>${esc(plan.name)}</h3><p class="small">${esc(plan.description || '')}</p>
+      ${(days || []).map(day=>`
+        <div class="meal"><div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(day.session_type || 'Training')} · ${esc(day.duration_minutes || '—')} min</span></div>
+        <ul>${exercises.filter(ex=>ex.workout_day_id===day.id).map(ex=>`<li>${esc(ex.name)} · ${ex.sets ? esc(ex.sets)+' sets' : ''} ${esc(ex.reps || (ex.duration_seconds ? ex.duration_seconds+' sec' : ''))}</li>`).join('')}</ul></div>`).join('')}
+      <p class="small">Your plan is stored independently for this programme. Plan editing and replacement controls are coming in the next step.</p>`;
+  }
+
   async function applyTemplate() {
     const user = currentUser();
     const activeProgram = currentProgram();
@@ -115,7 +157,7 @@
       if (lookupError) throw lookupError;
       if (existing) throw new Error('This programme already has a structured training plan. Editing or replacing an existing plan will be added in the next builder step; your current plan has not been changed.');
       const d = selectedTemplate.template_data || {};
-      const { data: plan, error: planError } = await db.from('training_plans').insert({
+      const { data: plan, error: planError } = await dbClient().from('training_plans').insert({
         owner_id:user.id, program_id:activeProgram.id, name:selectedTemplate.name,
         description:selectedTemplate.description || '', notes:'Created from a Momentum training template. This is an independent programme copy.'
       }).select('id').single();
@@ -140,8 +182,8 @@
           if (exerciseError) throw exerciseError;
         }
       }
-      byId('gtStatus').textContent = 'Training plan saved to ' + activeProgram.name + '. You can now customise it in the next builder iteration.';
-      button.textContent = 'Plan created';
+      byId('gtStatus').textContent = 'Training plan saved to ' + activeProgram.name + '.';
+      await loadSavedPlan();
     } catch (error) {
       byId('gtStatus').textContent = error.message || 'Could not create the training plan.';
       button.disabled = false;
