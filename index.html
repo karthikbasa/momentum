@@ -138,8 +138,8 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <div id="newProgramForm" class="notice hidden" style="margin-top:12px"><div class="grid"><div class="span-6 field"><label for="newProgramName">Program name</label><input id="newProgramName" value="My First Program" placeholder="My First Program"></div><div class="span-3 field"><label for="newProgramStart">Start date</label><input type="date" id="newProgramStart"></div><div class="span-3 field"><label for="newProgramEnd">End date (optional)</label><input type="date" id="newProgramEnd"></div></div><div class="actions"><button class="primary" id="createProgramConfirm">Create program</button><button class="secondary" id="cancelNewProgram">Cancel</button></div></div>
 <div class="grid" style="margin-top:8px"><div class="span-6 field"><label>Program name</label><input id="programName" placeholder="e.g. Waist Deletion 2.0"></div><div class="span-3 field"><label>Start date</label><input type="date" id="programStart"></div><div class="span-3 field"><label>End date (optional)</label><input type="date" id="programEnd"></div></div>
 <p class="small">A program can have a fixed end date or be open-ended. Take a break between programs by leaving a gap between their dates. Your previous program's logs and plan remain saved.</p></div>
-<div class="card span-12"><h2>Editable meal plan</h2><p class="small">Write your meals in plain text. This plan belongs only to the selected program.</p><textarea id="mealPlan" rows="16"></textarea></div>
-<div class="card span-6"><h2>Training plan</h2><textarea id="trainingPlan" rows="10"></textarea></div>
+<div class="card span-12"><h2>Meal plan</h2><p class="small">Guided nutrition planning is the next builder milestone. Your existing programme notes are preserved for now.</p><textarea id="mealPlan" rows="8" placeholder="Your existing meal plan notes…"></textarea></div>
+<div class="card span-12" id="guidedTrainingBuilder"><div class="small">Loading guided training builder…</div></div>
 <div class="card span-6"><h2>Daily targets</h2><div class="field"><label>Calories</label><input id="targetCalories" placeholder="e.g. 2,000–2,150"></div><div class="field"><label>Protein</label><input id="targetProtein" placeholder="e.g. 150–165g"></div><div class="field"><label>Steps</label><input id="targetSteps" placeholder="e.g. 8–10k"></div><div class="field"><label>Sleep</label><input id="targetSleep" placeholder="e.g. 7–9h"></div></div>
 <div class="card span-12"><h2>Your data & connection</h2><p class="small">Your records are stored privately in your Supabase account. Daily check-ins, measurements and program details sync directly to your account.</p><div class="actions"><span class="small">Private cloud sync · Supabase</span></div><div class="small" id="dataStatus"></div></div>
 </div></section>
@@ -455,7 +455,6 @@ function renderProgram() {
   setField('programStart',activeProgram.start_date);
   setField('programEnd',activeProgram.end_date);
   setField('mealPlan',activeProgram.meal_plan);
-  setField('trainingPlan',activeProgram.training_plan);
   const t=activeProgram.targets||{};
   setField('targetCalories',t.calories);
   setField('targetProtein',t.protein);
@@ -588,7 +587,6 @@ async function saveProgram() {
     start_date:$('programStart').value,
     end_date:$('programEnd').value||null,
     meal_plan:$('mealPlan').value,
-    training_plan:$('trainingPlan').value,
     targets
   };
   if(!payload.name) { $('dataStatus').textContent='Enter a program name.'; return; }
@@ -654,6 +652,8 @@ db.auth.getSession().then(({data,error})=>{
   if (error) throw error;
   return loadAccount(data.session);
 }).catch(e=>showStatus('authStatus',e.message,true));
+window.MomentumBuilderContext = { db, getUser:()=>user, getActiveProgram:()=>activeProgram };
 </script>
+<script src="guided-training-builder.js"></script>
 
 </body></html>
