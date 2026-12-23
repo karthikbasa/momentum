@@ -29,6 +29,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;
 .onboarding-card .actions #backStep{margin-right:auto}
 @media(max-width:700px){.auth-card,.onboarding-card{margin:4vh auto;padding:22px}}
 
+ .trend-chart{width:100%;min-height:150px;margin-top:14px;overflow:hidden}.trend-chart svg{display:block;width:100%;height:auto}.trend-chart .axis-label{font:11px Inter,ui-sans-serif,system-ui,sans-serif;fill:#718078}.trend-chart .gridline{stroke:#e7ece8;stroke-width:1}.trend-chart .trend-line{fill:none;stroke:#438565;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.trend-chart .trend-point{fill:#236b50;stroke:#fff;stroke-width:2}
 /* MOMENTUM UI refresh — minimal, premium, calm */
 :root{
  --bg:#f6f7f5;--card:#fff;--ink:#17251e;--muted:#718078;--line:#e7ece8;
@@ -115,32 +116,51 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <div id="appShell" class="hidden">
 <header class="hero"><div><div class="eyebrow" id="heroEyebrow">Your fitness journey</div><h1>MOMENTUM</h1><p>Build consistency. Measure progress.</p><div class="sync" id="syncStatus">Signed in · private account</div></div><div class="hero-stat"><strong id="heroDay">Your journey</strong><span id="heroDate">Ready when you are</span></div></header>
 <div class="workspace-meta"><span class="live-dot"></span> Private workspace <span class="meta-divider">·</span> Your first program</div><div class="actions" style="justify-content:flex-end"><button class="secondary" id="signOut">Sign out</button></div>
-<nav><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Program & meal plan</button></nav>
+<nav><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Program & meal plan</button><button class="tab" data-tab="profile">My profile</button></nav>
 
 <section id="today"><div class="grid">
 <div class="card span-12"><div class="dayrow"><div><h2 style="margin-bottom:2px">Daily check-in</h2><div class="small">Choose the date you're logging.</div></div><input id="logDate" type="date"></div>
 <div class="metrics" style="margin-top:14px"><div class="metric"><span>Daily calories guide</span><b id="calorieTarget">2,000–2,150</b><span>Program target</span></div><div class="metric"><span>Protein target</span><b id="proteinTarget">150–165g</b><span>Daily</span></div><div class="metric"><span>Steps target</span><b id="stepsTarget">8–10k</b><span>Daily</span></div><div class="metric"><span>Sleep target</span><b id="sleepTarget">7–9h</b><span>Nightly</span></div></div></div>
-<div class="card span-8"><div class="dayrow"><h2>Today's habits</h2><span class="pill" id="habitCount">0 / 7 complete</span></div><div class="progress"><i id="habitBar"></i></div><div id="habits" style="margin-top:12px">
-<label class="check"><input type="checkbox" data-habit="protein"> Hit my protein target</label><label class="check"><input type="checkbox" data-habit="calories"> Stayed within my calorie range</label><label class="check"><input type="checkbox" data-habit="workout"> Completed scheduled workout / recovery</label><label class="check"><input type="checkbox" data-habit="steps"> Hit my step goal</label><label class="check"><input type="checkbox" data-habit="water"> Hydrated consistently</label><label class="check"><input type="checkbox" data-habit="sleep"> Got 7–9 hours of sleep</label><label class="check"><input type="checkbox" data-habit="plan"> Followed my meal structure</label></div></div>
+<div class="card span-8" id="mealAdherenceCard"><div class="dayrow"><h2>Meal plan check-in</h2><span class="small">Mark how each planned meal went.</span></div><div id="mealAdherenceList"><p class="small">Loading your meals…</p></div><p class="small">Meal statuses are saved when you save the daily check-in.</p></div>
+<div class="card span-8"><div class="dayrow"><h2>Daily habits</h2><span class="pill" id="habitCount">0 / 4 complete</span></div><div class="progress"><i id="habitBar"></i></div><p class="small">Track the everyday behaviours that support your programme.</p><div id="habits" style="margin-top:12px">
+<label class="check"><input type="checkbox" data-habit="workout"> Completed scheduled workout / recovery</label><label class="check"><input type="checkbox" data-habit="steps"> Hit my step goal</label><label class="check"><input type="checkbox" data-habit="water"> Hydrated consistently</label><label class="check"><input type="checkbox" data-habit="sleep"> Got 7–9 hours of sleep</label></div></div>
 <div class="card span-4"><h2>Quick numbers</h2><div class="metric" style="margin-bottom:12px"><span>Latest waist measurement</span><b id="todayWaist">—</b><span>Weekly check-in · at navel</span></div>
 <div class="field"><label for="weight">Morning weight (kg)</label><input id="weight" type="number" min="0" step=".1" placeholder="e.g. 82.7"></div><div class="field"><label for="steps">Steps</label><input id="steps" type="number" min="0" step="1" placeholder="e.g. 8500"></div><div class="field"><label for="sleep">Sleep (hours)</label><input id="sleep" type="number" min="0" max="24" step=".1" placeholder="e.g. 7.5"></div><div class="field"><label for="training">Training</label><select id="training"><option value="">Select</option><option>Upper body</option><option>Lower body</option><option>Walk / recovery</option><option>Rest day</option><option>Other</option></select></div><div class="field"><label for="notes">Notes</label><textarea id="notes" placeholder="Energy, hunger, workout performance…"></textarea></div><div class="actions"><button class="primary" id="saveDaily">Save today's log</button></div><div class="small" id="saveStatus" aria-live="polite"></div></div>
 </div></section>
 
 <section id="progress" class="hidden"><div class="grid">
 <div class="card span-12"><h2 id="calendarTitle">Program calendar</h2><div class="small" id="challengeRange"></div><div class="daygrid" id="dayGrid" style="margin-top:14px"></div></div>
-<div class="card span-6"><h2>Weight trend</h2><div class="metrics"><div class="metric"><span>Starting weight</span><b id="startWeight">—</b></div><div class="metric"><span>Latest weight</span><b id="latestWeight">—</b></div></div><p class="small" id="weightChange">Log your morning weight to see your trend.</p></div>
-<div class="card span-6"><h2>Waist measurements</h2><div class="field"><label>Measurement date</label><input type="date" id="waistDate"></div><div class="field"><label>Waist at navel (inches)</label><input type="number" id="waistValue" min="0" step=".1" placeholder="e.g. 36.5"></div><div class="actions"><button class="primary" id="saveWaist">Save measurement</button></div><div id="waistHistory" class="small" style="margin-top:12px"></div></div>
+<div class="card span-6"><h2>Weight trend</h2><div class="metrics"><div class="metric"><span>Starting weight</span><b id="startWeight">—</b></div><div class="metric"><span>Latest weight</span><b id="latestWeight">—</b></div></div><p class="small" id="weightChange">Log your morning weight to see your trend.</p><div class="trend-chart" id="weightChart" aria-label="Weight trend chart"></div></div>
+<div class="card span-6"><h2>Waist measurements</h2><div class="field"><label>Measurement date</label><input type="date" id="waistDate"></div><div class="field"><label>Waist at navel (inches)</label><input type="number" id="waistValue" min="0" step=".1" placeholder="e.g. 36.5"></div><div class="actions"><button class="primary" id="saveWaist">Save measurement</button></div><div id="waistHistory" class="small" style="margin-top:12px"></div><div class="trend-chart" id="waistChart" aria-label="Waist measurement trend chart"></div></div>
+<div class="card span-12"><div class="dayrow"><h2>Last 7 days</h2><span class="small" id="weeklyRange">Weekly consistency snapshot</span></div><div class="metrics" style="margin-top:12px"><div class="metric"><span>Average weight</span><b id="weeklyAvgWeight">—</b><span>From logged weigh-ins</span></div><div class="metric"><span>Waist change</span><b id="weeklyWaistChange">—</b><span>First to latest this week</span></div><div class="metric"><span>Workout days</span><b id="weeklyWorkoutDays">0</b><span>Logged training days</span></div><div class="metric"><span>Meal adherence</span><b id="weeklyMealAdherence">—</b><span id="weeklyMealDetail">Based on logged meals</span></div></div><p class="small" id="weeklyHabitSummary" style="margin:14px 0 0">Habit completion: —</p></div>
+<div class="card span-12"><h2>Progress insights</h2><div id="progressInsights" class="small">Your progress insights will appear as you log data.</div></div>
 <div class="card span-12"><h2>Recent daily logs</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Weight</th><th>Steps</th><th>Sleep</th><th>Training</th><th>Habits</th></tr></thead><tbody id="logTable"></tbody></table></div></div>
 </div></section>
 
 <section id="plan" class="hidden"><div class="grid">
 <div class="card span-12"><h2>Programs</h2><div class="dayrow"><div class="field" style="min-width:240px;flex:1"><label>Current program</label><select id="programSelect"></select></div><div class="actions"><button class="secondary" id="newProgram">+ New program</button><button class="secondary" id="saveProgram">Save program changes</button></div></div>
+<div id="newProgramForm" class="notice hidden" style="margin-top:12px"><div class="grid"><div class="span-6 field"><label for="newProgramName">Program name</label><input id="newProgramName" value="My First Program" placeholder="My First Program"></div><div class="span-3 field"><label for="newProgramStart">Start date</label><input type="date" id="newProgramStart"></div><div class="span-3 field"><label for="newProgramEnd">End date (optional)</label><input type="date" id="newProgramEnd"></div></div><div class="actions"><button class="primary" id="createProgramConfirm">Create program</button><button class="secondary" id="cancelNewProgram">Cancel</button></div></div>
 <div class="grid" style="margin-top:8px"><div class="span-6 field"><label>Program name</label><input id="programName" placeholder="e.g. Waist Deletion 2.0"></div><div class="span-3 field"><label>Start date</label><input type="date" id="programStart"></div><div class="span-3 field"><label>End date (optional)</label><input type="date" id="programEnd"></div></div>
 <p class="small">A program can have a fixed end date or be open-ended. Take a break between programs by leaving a gap between their dates. Your previous program's logs and plan remain saved.</p></div>
-<div class="card span-12"><h2>Editable meal plan</h2><p class="small">Write your meals in plain text. This plan belongs only to the selected program.</p><textarea id="mealPlan" rows="16"></textarea></div>
-<div class="card span-6"><h2>Training plan</h2><textarea id="trainingPlan" rows="10"></textarea></div>
-<div class="card span-6"><h2>Daily targets</h2><div class="field"><label>Calories</label><input id="targetCalories" placeholder="e.g. 2,000–2,150"></div><div class="field"><label>Protein</label><input id="targetProtein" placeholder="e.g. 150–165g"></div><div class="field"><label>Steps</label><input id="targetSteps" placeholder="e.g. 8–10k"></div><div class="field"><label>Sleep</label><input id="targetSleep" placeholder="e.g. 7–9h"></div></div>
+<div class="card span-12" id="guidedNutritionBuilder"><div class="small">Loading guided nutrition builder…</div></div><textarea id="mealPlan" class="hidden" aria-hidden="true"></textarea>
+<div class="card span-12" id="guidedTrainingBuilder"><div class="small">Loading guided training builder…</div></div>
+
 <div class="card span-12"><h2>Your data & connection</h2><p class="small">Your records are stored privately in your Supabase account. Daily check-ins, measurements and program details sync directly to your account.</p><div class="actions"><span class="small">Private cloud sync · Supabase</span></div><div class="small" id="dataStatus"></div></div>
+</div></section>
+<section id="profile" class="hidden"><div class="grid">
+<div class="card span-12"><div class="dayrow"><div><h2>My profile</h2><p class="small">Your personal details and fitness preferences. These are used to personalise nutrition and training recommendations.</p></div><span class="pill">Personal details</span></div>
+<div class="grid">
+<div class="span-6 field"><label for="profileDisplayName">Preferred name</label><input id="profileDisplayName"></div>
+<div class="span-6 field"><label for="profileBirthDate">Date of birth</label><input id="profileBirthDate" type="date"></div>
+<div class="span-4 field"><label for="profileSex">Sex</label><select id="profileSex"><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option><option value="prefer_not_to_say">Prefer not to say</option></select></div>
+<div class="span-4 field"><label for="profileHeight">Height (cm)</label><input id="profileHeight" type="number" min="120" max="230" step=".1"></div>
+<div class="span-4 field"><label for="profileCountry">Country</label><input id="profileCountry"></div>
+<div class="span-6 field"><label for="profileActivity">Activity level</label><select id="profileActivity"><option value="">Choose</option><option value="sedentary">Sedentary</option><option value="lightly_active">Lightly active</option><option value="moderately_active">Moderately active</option><option value="very_active">Very active</option><option value="extremely_active">Extremely active</option></select></div>
+<div class="span-6 field"><label for="profileDiet">Diet preference</label><select id="profileDiet"><option value="">Choose</option><option value="vegetarian">Vegetarian</option><option value="eggetarian">Eggetarian</option><option value="pescatarian">Pescatarian</option><option value="non_vegetarian">Non-vegetarian</option><option value="vegan">Vegan</option><option value="other">Other</option></select></div>
+</div>
+<div class="actions"><button class="primary" id="saveProfilePage">Save profile</button><span class="small" id="profileStatus" aria-live="polite"></span></div>
+</div>
+<div class="card span-12"><h2>About your recommendations</h2><p class="small">Your age is calculated from your date of birth. Current weight is taken from your latest measurement in the selected programme, falling back to its starting weight. Activity level and dietary preferences are saved to your account profile.</p></div>
 </div></section>
 <div class="footer">MOMENTUM · Build consistency. Measure progress.</div></div></div>
 
@@ -162,6 +182,8 @@ const steps = [
     ['country','Country','text','India',false]
   ]},
   { title:'Your primary goal', subtitle:'Choose the main outcome you want your first program to focus on.', fields:[
+    ['program_name','Program name','text','My First Program',true],
+    ['program_start_date','Program start date','date','',true],
     ['primary_goal','Primary fitness goal','select',['','Fat loss','Build muscle','Improve strength','Improve fitness / endurance','Build consistency','General health','Other'],true],
     ['target_weight_kg','Target weight (kg)','number','Optional',false]
   ]},
@@ -288,8 +310,8 @@ async function completeOnboarding() {
     const { error:prefError } = await db.from('user_preferences').upsert(prefPayload,{onConflict:'owner_id'});
     if (prefError) throw prefError;
     const { data:program, error:programError } = await db.from('programs').insert({
-      name:`${draft.primary_goal} program`,
-      start_date:new Date().toISOString().slice(0,10),
+      name:(draft.program_name||'My First Program').trim(),
+      start_date:draft.program_start_date||localDateString(),
       primary_goal:draft.primary_goal,
       starting_weight_kg:null,
       target_weight_kg:draft.target_weight_kg ? Number(draft.target_weight_kg) : null,
@@ -324,8 +346,8 @@ async function next() {
       }
       await saveProfile();
     }
-    if (currentStep===1 && !draft.primary_goal) {
-      showStatus('onboardingStatus','Choose a primary goal to continue.',true); return;
+    if (currentStep===1 && (!draft.program_name?.trim() || !draft.program_start_date || !draft.primary_goal)) {
+      showStatus('onboardingStatus','Enter a program name, choose its start date, and select a primary goal.',true); return;
     }
     await saveDraft();
     if (currentStep===steps.length-1) return await completeOnboarding();
@@ -401,7 +423,7 @@ $('signOut')?.addEventListener('click', async()=>{ await db.auth.signOut(); loca
 let activeProgram = null;
 let accountPrograms = [];
 let dailyRows = [];
-const HABIT_KEYS = ['protein','calories','workout','steps','water','sleep','plan'];
+const HABIT_KEYS = ['workout','steps','water','sleep'];
 
 function localDateString(d=new Date()) {
   const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
@@ -441,6 +463,7 @@ async function loadPrograms() {
   }
   renderProgramSelect();
   renderProgram();
+  window.dispatchEvent(new Event('momentum:program-ready'));
 }
 function renderProgramSelect() {
   $('programSelect').innerHTML=accountPrograms.map(p=>`<option value="${p.id}">${safeText(p.name)}</option>`).join('');
@@ -452,12 +475,7 @@ function renderProgram() {
   setField('programStart',activeProgram.start_date);
   setField('programEnd',activeProgram.end_date);
   setField('mealPlan',activeProgram.meal_plan);
-  setField('trainingPlan',activeProgram.training_plan);
   const t=activeProgram.targets||{};
-  setField('targetCalories',t.calories);
-  setField('targetProtein',t.protein);
-  setField('targetSteps',t.steps);
-  setField('targetSleep',t.sleep);
   parseTargets(activeProgram);
   updateProgramDay();
 }
@@ -465,8 +483,11 @@ function updateProgramDay() {
   if(!activeProgram) return;
   const start=new Date(`${activeProgram.start_date}T00:00:00`);
   const today=new Date(`${localDateString()}T00:00:00`);
-  const day=Math.max(1,Math.floor((today-start)/86400000)+1);
-  $('heroDay').textContent=`Day ${day}`;
+  const day=Math.floor((today-start)/86400000)+1;
+  const todayKey=localDateString();
+  const endKey=activeProgram.end_date ? String(activeProgram.end_date).slice(0,10) : null;
+  const ended=!!endKey && todayKey>endKey;
+  $('heroDay').textContent=day<1?'Starts soon':ended?'Completed':`Day ${day}`;
   $('heroDate').textContent=activeProgram.name || 'Your current program';
   $('calendarTitle').textContent=activeProgram.name || 'Program calendar';
   $('challengeRange').textContent=`${activeProgram.start_date}${activeProgram.end_date?' — '+activeProgram.end_date:' — Ongoing'}`;
@@ -482,12 +503,44 @@ function currentHabitData() {
   document.querySelectorAll('[data-habit]').forEach(el=>out[el.dataset.habit]=el.checked);
   return out;
 }
+async function upsertMeasurement(metric,date,value,unit) {
+  if(value==null || value==='' || !Number.isFinite(Number(value)) || Number(value)<=0) return;
+  const {data:existing,error:findError}=await db.from('measurements').select('id').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric',metric).eq('measured_on',date).limit(1).maybeSingle();
+  if(findError) throw findError;
+  const result=existing ? await db.from('measurements').update({value:Number(value),unit}).eq('id',existing.id).eq('owner_id',user.id) : await db.from('measurements').insert({owner_id:user.id,program_id:activeProgram.id,measured_on:date,metric,value:Number(value),unit});
+  if(result.error) throw result.error;
+}
+let currentMealAdherence = {};
+let currentAdherenceMeals = [];
+async function loadMealAdherence(date, saved={}) {
+  currentMealAdherence = {...(saved || {})};
+  const host=$('mealAdherenceList');
+  if(!activeProgram) { host.innerHTML='<p class="small">Select a programme to see its meals.</p>'; return; }
+  const {data:plan,error:pe}=await db.from('nutrition_plans').select('id').eq('owner_id',user.id).eq('program_id',activeProgram.id).limit(1).maybeSingle();
+  if(pe) throw pe;
+  if(!plan) { currentAdherenceMeals=[]; host.innerHTML='<p class="small">Create a nutrition plan to start tracking meal adherence.</p>'; return; }
+  const {data:meals,error}=await db.from('meals').select('id,name,meal_type,scheduled_time').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('nutrition_plan_id',plan.id).order('sort_order');
+  if(error) throw error;
+  currentAdherenceMeals=meals||[];
+  if(!currentAdherenceMeals.length) { host.innerHTML='<p class="small">No meals have been added to this programme yet.</p>'; return; }
+  host.innerHTML=currentAdherenceMeals.map(meal=>{
+    const savedStatus=currentMealAdherence[meal.id]?.status || '';
+    const time=meal.scheduled_time ? meal.scheduled_time.slice(0,5) : '';
+    return `<div class="meal"><div class="meal-head"><div><b>${safeText(meal.name)}</b>${time?`<span class="small"> · ${time}</span>`:''}</div><select data-meal-adherence="${meal.id}" aria-label="Adherence for ${safeText(meal.name)}"><option value="">Not logged</option><option value="followed" ${savedStatus==='followed'?'selected':''}>Followed</option><option value="partially_followed" ${savedStatus==='partially_followed'?'selected':''}>Partially followed</option><option value="skipped" ${savedStatus==='skipped'?'selected':''}>Skipped</option></select></div></div>`;
+  }).join('');
+  host.querySelectorAll('[data-meal-adherence]').forEach(select=>select.addEventListener('change',()=>{
+    const meal=currentAdherenceMeals.find(m=>m.id===select.dataset.mealAdherence);
+    if(select.value) currentMealAdherence[meal.id]={status:select.value,name:meal.name};
+    else delete currentMealAdherence[meal.id];
+  }));
+}
 async function loadDaily(date) {
   if(!activeProgram) return;
   const {data,error}=await db.from('daily_logs').select('id,log_date,data')
     .eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('log_date',date).maybeSingle();
   if(error) throw error;
   const d=data?.data||{};
+  await loadMealAdherence(date,d.meal_adherence||{});
   renderHabits(d.habits||{});
   setField('weight',d.weight);
   setField('steps',d.steps);
@@ -506,6 +559,7 @@ async function saveDaily() {
   if(!date) { showStatus('saveStatus','Choose a date first.',true); return; }
   const data={
     habits:currentHabitData(),
+    meal_adherence:currentMealAdherence,
     weight:$('weight').value?Number($('weight').value):null,
     steps:$('steps').value?Number($('steps').value):null,
     sleep:$('sleep').value?Number($('sleep').value):null,
@@ -518,64 +572,141 @@ async function saveDaily() {
       owner_id:user.id,program_id:activeProgram.id,log_date:date,data
     },{onConflict:'owner_id,program_id,log_date'});
     if(error) throw error;
+    await upsertMeasurement('weight',date,data.weight,'kg');
     showStatus('saveStatus','Saved securely to your account.');
     await loadProgress();
   } catch(e) { showStatus('saveStatus',e.message,true); }
   finally { $('saveDaily').disabled=false; }
 }
+function renderTrendChart(hostId, rows, unit) {
+  const host=$(hostId);
+  if(!host) return;
+  const points=(rows||[]).filter(r=>Number.isFinite(Number(r.value))).sort((a,b)=>String(a.measured_on).localeCompare(String(b.measured_on)));
+  if(!points.length) { host.innerHTML='<p class="small">Add a measurement to see your trend.</p>'; return; }
+  const W=560,H=180,left=34,right=14,top=12,bottom=30;
+  const values=points.map(p=>Number(p.value));
+  let min=Math.min(...values),max=Math.max(...values);
+  if(min===max){min-=1;max+=1;}
+  const pad=(max-min)*.18; min-=pad; max+=pad;
+  const x=i=>points.length===1?(W-left-right)/2+left:left+i*(W-left-right)/(points.length-1);
+  const y=v=>top+(max-v)/(max-min)*(H-top-bottom);
+  const coords=points.map((p,i)=>({x:x(i),y:y(Number(p.value)),p}));
+  const path=coords.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  const labels=[points[0],points[points.length-1]];
+  const dateLabel=s=>{const d=new Date(s+'T00:00:00');return d.toLocaleDateString(undefined,{day:'numeric',month:'short'});};
+  const grid=[0,1,2].map(i=>{const gy=top+i*(H-top-bottom)/2;return '<line class="gridline" x1="'+left+'" y1="'+gy+'" x2="'+(W-right)+'" y2="'+gy+'"/>';}).join('');
+  const circles=coords.map(p=>'<circle class="trend-point" cx="'+p.x+'" cy="'+p.y+'" r="4"><title>'+p.p.measured_on+': '+Number(p.p.value).toFixed(1)+' '+unit+'</title></circle>').join('');
+  host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+unit+' over time">'+grid+'<path class="trend-line" d="'+path+'"/>'+circles+'<text class="axis-label" x="'+left+'" y="'+(H-7)+'">'+dateLabel(labels[0].measured_on)+'</text><text class="axis-label" text-anchor="end" x="'+(W-right)+'" y="'+(H-7)+'">'+dateLabel(labels[1].measured_on)+'</text><text class="axis-label" x="0" y="'+(top+4)+'">'+max.toFixed(1)+'</text><text class="axis-label" x="0" y="'+(H-bottom)+'">'+min.toFixed(1)+'</text></svg>';
+}
+function renderProgressInsights(logs, weights, waists) {
+  const notes=[];
+  const sortedWeights=(weights||[]).slice().sort((a,b)=>String(a.measured_on).localeCompare(String(b.measured_on)));
+  const sortedWaists=(waists||[]).slice().sort((a,b)=>String(a.measured_on).localeCompare(String(b.measured_on)));
+  if(sortedWeights.length>=2) {
+    const first=sortedWeights[0],last=sortedWeights[sortedWeights.length-1];
+    const delta=Number(last.value)-Number(first.value);
+    notes.push('Weight is '+(delta<0?'down ':delta>0?'up ':'unchanged at ')+Math.abs(delta).toFixed(1)+' kg compared with your first logged measurement ('+first.measured_on+').');
+  } else notes.push('Add another weight measurement to establish a weight trend.');
+  if(sortedWaists.length>=2) {
+    const delta=Number(sortedWaists[sortedWaists.length-1].value)-Number(sortedWaists[0].value);
+    notes.push('Waist is '+(delta<0?'down ':delta>0?'up ':'unchanged at ')+Math.abs(delta).toFixed(1)+' in compared with your first measurement.');
+  } else notes.push('Add a second waist measurement to see how your waist is changing.');
+  const today=new Date(localDateString()+'T00:00:00');
+  const weekStart=new Date(today); weekStart.setDate(weekStart.getDate()-6);
+  const priorStart=new Date(today); priorStart.setDate(priorStart.getDate()-13);
+  const key=d=>localDateString(d);
+  const current=(logs||[]).filter(r=>r.log_date>=key(weekStart)&&r.log_date<=key(today));
+  const prior=(logs||[]).filter(r=>r.log_date>=key(priorStart)&&r.log_date<key(weekStart));
+  const currentDays=current.filter(r=>HABIT_KEYS.some(k=>r.data?.habits?.[k])).length;
+  const priorDays=prior.filter(r=>HABIT_KEYS.some(k=>r.data?.habits?.[k])).length;
+  if(current.length||prior.length) notes.push('Daily check-ins with at least one habit completed: '+currentDays+' this week versus '+priorDays+' in the previous 7 days.');
+  $('progressInsights').innerHTML=notes.map(s=>'<p style="margin:7px 0">• '+s+'</p>').join('');
+}
+function renderWeeklySummary(logs, weights, waists) {
+  const today=new Date(localDateString()+'T00:00:00');
+  const start=new Date(today); start.setDate(start.getDate()-6);
+  const startKey=localDateString(start), endKey=localDateString(today);
+  const inRange=date=>date>=startKey && date<=endKey;
+  const weekLogs=(logs||[]).filter(r=>inRange(r.log_date));
+  const weekWeights=(weights||[]).filter(m=>inRange(m.measured_on));
+  const weekWaists=(waists||[]).filter(m=>inRange(m.measured_on)).sort((a,b)=>String(a.measured_on).localeCompare(String(b.measured_on)));
+  $('weeklyRange').textContent=start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+today.toLocaleDateString(undefined,{day:'numeric',month:'short'});
+  $('weeklyAvgWeight').textContent=weekWeights.length?(weekWeights.reduce((sum,m)=>sum+Number(m.value),0)/weekWeights.length).toFixed(1)+' kg':'—';
+  if(weekWaists.length>=2) {
+    const change=Number(weekWaists[weekWaists.length-1].value)-Number(weekWaists[0].value);
+    $('weeklyWaistChange').textContent=(change>0?'+':'')+change.toFixed(1)+' in';
+  } else $('weeklyWaistChange').textContent='—';
+  const workouts=weekLogs.filter(r=>String(r.data?.training||'').trim() && !/^(rest day|none)$/i.test(String(r.data.training).trim()));
+  $('weeklyWorkoutDays').textContent=String(workouts.length);
+  let mealTotal=0,mealScore=0;
+  weekLogs.forEach(r=>Object.values(r.data?.meal_adherence||{}).forEach(item=>{
+    if(!item?.status) return;
+    mealTotal++;
+    if(item.status==='followed') mealScore+=1;
+    else if(item.status==='partially_followed') mealScore+=0.5;
+  }));
+  $('weeklyMealAdherence').textContent=mealTotal?Math.round(mealScore/mealTotal*100)+'%':'—';
+  $('weeklyMealDetail').textContent=mealTotal?mealTotal+' meals logged · partial counts as half':'No meals logged this week';
+  const dayCount=Math.max(1,Math.min(7,Math.floor((today-new Date((activeProgram?.start_date||startKey)+'T00:00:00'))/86400000)+1));
+  const habitDone=weekLogs.reduce((sum,r)=>sum+HABIT_KEYS.filter(k=>r.data?.habits?.[k]).length,0);
+  const habitPossible=dayCount*HABIT_KEYS.length;
+  $('weeklyHabitSummary').textContent='Habit completion: '+Math.round(habitDone/habitPossible*100)+'% ('+habitDone+' of '+habitPossible+' checkboxes) · '+weekLogs.length+' daily check-ins saved';
+}
 async function loadProgress() {
   if(!activeProgram) return;
-  const [{data:logs,error:le},{data:measurements,error:me}]=await Promise.all([
-    db.from('daily_logs').select('id,log_date,data').eq('owner_id',user.id).eq('program_id',activeProgram.id).order('log_date',{ascending:true}),
+  const {data:logs,error:le}=await db.from('daily_logs').select('id,log_date,data').eq('owner_id',user.id).eq('program_id',activeProgram.id).order('log_date',{ascending:true});
+  if(le) throw le;
+  dailyRows=logs||[];
+  // Backfill legacy weight values from daily logs, without duplicating an existing measurement for the same date.
+  for(const row of dailyRows) if(Number(row.data?.weight)>0) await upsertMeasurement('weight',row.log_date,row.data.weight,'kg');
+  const [{data:weights,error:we},{data:waists,error:me}]=await Promise.all([
+    db.from('measurements').select('id,measured_on,value,unit').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric','weight').order('measured_on',{ascending:true}),
     db.from('measurements').select('id,measured_on,value,unit').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric','waist').order('measured_on',{ascending:false})
   ]);
-  if(le) throw le; if(me) throw me;
-  dailyRows=logs||[];
-  const weights=dailyRows.filter(r=>Number(r.data?.weight)>0);
-  const first=weights[0],last=weights[weights.length-1];
-  setTarget('startWeight',first?`${first.data.weight} kg`:'—');
-  setTarget('latestWeight',last?`${last.data.weight} kg`:'—');
-  $('weightChange').textContent=first&&last?`Change: ${(Number(last.data.weight)-Number(first.data.weight)).toFixed(1)} kg since first logged weight.`:'Log your morning weight to see your trend.';
+  if(we) throw we; if(me) throw me;
+  const first=weights?.[0],last=weights?.[weights.length-1];
+  setTarget('startWeight',first?`${first.value} kg`:'—');
+  setTarget('latestWeight',last?`${last.value} kg`:'—');
+  $('weightChange').textContent=first&&last?`Change: ${(Number(last.value)-Number(first.value)).toFixed(1)} kg since first logged weight.`:'Log your morning weight to see your trend.';
+  renderTrendChart('weightChart',weights||[],'kg');
+  renderTrendChart('waistChart',waists||[],'in');
+  renderWeeklySummary(dailyRows,weights||[],waists||[]);
+  renderProgressInsights(dailyRows,weights||[],waists||[]);
   $('logTable').innerHTML=dailyRows.slice(-14).reverse().map(r=>{
     const d=r.data||{}, habits=HABIT_KEYS.filter(k=>d.habits?.[k]).length;
-    return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/7</td></tr>`;
+    return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/4</td></tr>`;
   }).join('') || '<tr><td colspan="6" class="muted">No daily logs yet.</td></tr>';
-  $('waistHistory').innerHTML=measurements?.length?measurements.slice(0,8).map(m=>`${m.measured_on}: <b>${m.value} ${m.unit||'in'}</b>`).join('<br>'):'No waist measurements yet.';
-  const start=new Date(`${activeProgram.start_date}T00:00:00`);
-  const count=Math.min(60,Math.max(1,Math.floor((new Date(`${localDateString()}T00:00:00`)-start)/86400000)+1));
-  $('dayGrid').innerHTML=Array.from({length:count},(_,i)=>{
+  $('waistHistory').innerHTML=waists?.length?waists.slice(0,8).map(m=>`${m.measured_on}: <b>${m.value} ${m.unit||'in'}</b>`).join('<br>'):'No waist measurements yet.';
+  const start=new Date(`${activeProgram.start_date}T00:00:00`), today=new Date(`${localDateString()}T00:00:00`);
+  const end=activeProgram.end_date?new Date(`${activeProgram.end_date}T00:00:00`):null;
+  const lastDay=end&&end<today?end:today, count=Math.max(0,Math.min(60,Math.floor((lastDay-start)/86400000)+1));
+  $('dayGrid').innerHTML=count?Array.from({length:count},(_,i)=>{
     const date=new Date(start); date.setDate(start.getDate()+i);
-    const key=localDateString(date), done=dailyRows.some(r=>r.log_date===key && r.data?.habits && HABIT_KEYS.some(k=>r.data.habits[k]));
+    const key=localDateString(date), done=dailyRows.some(r=>r.log_date===key && ((r.data?.habits && HABIT_KEYS.some(k=>r.data.habits[k])) || Object.values(r.data?.meal_adherence||{}).some(v=>!!v?.status)));
     return `<button class="daydot ${done?'done':''} ${key===localDateString()?'current':''}" data-day="${key}" title="${key}">${i+1}</button>`;
-  }).join('');
+  }).join(''):'<p class="small">Your program calendar begins on the selected start date.</p>';
   document.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>{ $('logDate').value=b.dataset.day; switchTab('today'); loadDaily(b.dataset.day).catch(e=>showStatus('saveStatus',e.message,true)); }));
 }
 async function saveWaist() {
   const date=$('waistDate').value, value=Number($('waistValue').value);
   if(!date||!value||value<=0) { $('waistHistory').textContent='Enter a valid date and waist measurement.'; return; }
-  const {error}=await db.from('measurements').insert({
-    owner_id:user.id,program_id:activeProgram.id,measured_on:date,metric:'waist',value,unit:'in'
-  });
-  if(error) { $('waistHistory').textContent=error.message; return; }
+  try { await upsertMeasurement('waist',date,value,'in'); }
+  catch(error) { $('waistHistory').textContent=error.message; return; }
   setField('waistValue',''); await loadProgress(); await loadDaily($('logDate').value);
 }
 async function saveProgram() {
   if(!activeProgram) return;
-  const targets={
-    calories:$('targetCalories').value.trim(),
-    protein:$('targetProtein').value.trim(),
-    steps:$('targetSteps').value.trim(),
-    sleep:$('targetSleep').value.trim()
-  };
+  const targets=activeProgram.targets || {};
   const payload={
-    name:$('programName').value.trim()||'My program',
+    name:$('programName').value.trim(),
     start_date:$('programStart').value,
     end_date:$('programEnd').value||null,
     meal_plan:$('mealPlan').value,
-    training_plan:$('trainingPlan').value,
     targets
   };
+  if(!payload.name) { $('dataStatus').textContent='Enter a program name.'; return; }
   if(!payload.start_date) { $('dataStatus').textContent='A start date is required.'; return; }
+  if(payload.end_date && payload.end_date<payload.start_date) { $('dataStatus').textContent='End date cannot be before the start date.'; return; }
   const {data,error}=await db.from('programs').update(payload).eq('id',activeProgram.id).eq('owner_id',user.id).select('*').single();
   if(error) { $('dataStatus').textContent=error.message; return; }
   activeProgram=data;
@@ -583,42 +714,88 @@ async function saveProgram() {
   renderProgramSelect(); renderProgram();
   $('dataStatus').textContent='Program changes saved.';
 }
-async function createProgram() {
-  const name=prompt('Name your new program:');
-  if(!name?.trim()) return;
-  const {data,error}=await db.from('programs').insert({
-    owner_id:user.id,name:name.trim(),start_date:localDateString(),status:'active'
-  }).select('*').single();
+function createProgram() {
+  $('newProgramStart').value=localDateString(); $('newProgramEnd').value=''; $('newProgramName').value='My First Program';
+  $('newProgramForm').classList.remove('hidden'); $('newProgramName').focus();
+}
+async function confirmCreateProgram() {
+  const name=$('newProgramName').value.trim(), start_date=$('newProgramStart').value, end_date=$('newProgramEnd').value||null;
+  if(!name) { $('dataStatus').textContent='Enter a program name.'; return; }
+  if(!start_date) { $('dataStatus').textContent='Choose a start date.'; return; }
+  if(end_date && end_date<start_date) { $('dataStatus').textContent='End date cannot be before the start date.'; return; }
+  const {data,error}=await db.from('programs').insert({owner_id:user.id,name,start_date,end_date,status:'active'}).select('*').single();
   if(error) { $('dataStatus').textContent=error.message; return; }
   activeProgram=data; accountPrograms.push(data);
-  await db.from('user_settings').upsert({owner_id:user.id,active_program_id:data.id},{onConflict:'owner_id'});
+  const {error:settingsError}=await db.from('user_settings').upsert({owner_id:user.id,active_program_id:data.id},{onConflict:'owner_id'});
+  if(settingsError) console.warn(settingsError.message);
+  $('newProgramForm').classList.add('hidden');
   renderProgramSelect(); renderProgram(); await loadDaily($('logDate').value); await loadProgress();
-  $('dataStatus').textContent='New program created.';
+  $('dataStatus').textContent='New program created and selected.';
 }
 async function switchProgram(id) {
   const chosen=accountPrograms.find(p=>p.id===id); if(!chosen) return;
   activeProgram=chosen;
   const {error}=await db.from('user_settings').upsert({owner_id:user.id,active_program_id:id},{onConflict:'owner_id'});
   if(error) console.warn(error.message);
-  renderProgram(); await loadDaily($('logDate').value); await loadProgress();
+  renderProgram(); window.dispatchEvent(new Event('momentum:program-ready')); await loadDaily($('logDate').value); await loadProgress();
 }
+
+async function loadProfilePage() {
+  if(!user) return;
+  const [{data:p,error:pe},{data:pr,error:pre}] = await Promise.all([
+    db.from('profiles').select('*').eq('id',user.id).single(),
+    db.from('user_preferences').select('*').eq('owner_id',user.id).maybeSingle()
+  ]);
+  if(pe) throw pe; if(pre) throw pre;
+  profile=p||{}; prefs=pr||{};
+  const draft=prefs.preferences_extra?.onboarding_draft||{};
+  $('profileDisplayName').value=profile.display_name||draft.display_name||'';
+  $('profileBirthDate').value=profile.birth_date||draft.birth_date||'';
+  $('profileSex').value=String(profile.sex||draft.sex||'').toLowerCase();
+  $('profileHeight').value=profile.height_cm??draft.height_cm??'';
+  $('profileCountry').value=profile.country||draft.country||'India';
+  $('profileActivity').value=prefs.activity_level||draft.activity_level||'';
+  $('profileDiet').value=prefs.diet_type||draft.diet_type||'';
+  $('profileStatus').textContent='';
+}
+async function saveProfilePage() {
+  if(!user) return;
+  const name=$('profileDisplayName').value.trim();
+  const height=$('profileHeight').value;
+  if(height && (Number(height)<120||Number(height)>230)) { showStatus('profileStatus','Height must be between 120 and 230 cm.',true); return; }
+  const profilePayload={display_name:name,birth_date:$('profileBirthDate').value||null,sex:$('profileSex').value||null,height_cm:height?Number(height):null,country:$('profileCountry').value.trim()||'India'};
+  const {error:pe}=await db.from('profiles').update(profilePayload).eq('id',user.id);
+  if(pe) { showStatus('profileStatus',pe.message,true); return; }
+  const prefPayload={...(prefs||{}),owner_id:user.id,activity_level:$('profileActivity').value||null,diet_type:$('profileDiet').value||null,
+    preferences_extra:{...((prefs&&prefs.preferences_extra)||{}),onboarding_draft:{...((prefs&&prefs.preferences_extra?.onboarding_draft)||{}),display_name:name,birth_date:profilePayload.birth_date,sex:profilePayload.sex,height_cm:profilePayload.height_cm,country:profilePayload.country,activity_level:$('profileActivity').value,diet_type:$('profileDiet').value}}};
+  const {error:pre}=await db.from('user_preferences').upsert(prefPayload,{onConflict:'owner_id'});
+  if(pre) { showStatus('profileStatus',pre.message,true); return; }
+  profile={...profile,...profilePayload}; prefs=prefPayload;
+  showStatus('profileStatus','Profile saved.');
+  window.dispatchEvent(new Event('momentum:profile-updated'));
+}
+
 function switchTab(id) {
   document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t.dataset.tab===id));
-  ['today','progress','plan'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
+  ['today','progress','plan','profile'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
+  if(id==='profile') loadProfilePage().catch(e=>showStatus('profileStatus',e.message,true));
 }
 async function initDashboard() {
-  $('logDate').value=localDateString(); $('waistDate').value=localDateString();
+  $('logDate').value=localDateString(); $('waistDate').value=localDateString(); $('newProgramStart').value=localDateString();
   await loadPrograms();
   await loadDaily($('logDate').value);
   await loadProgress();
   document.querySelectorAll('[data-habit]').forEach(el=>el.addEventListener('change',()=>renderHabits(currentHabitData())));
 }
 document.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>switchTab(tab.dataset.tab)));
+$('saveProfilePage').addEventListener('click',saveProfilePage);
 $('logDate').addEventListener('change',()=>loadDaily($('logDate').value).catch(e=>showStatus('saveStatus',e.message,true)));
 $('saveDaily').addEventListener('click',saveDaily);
 $('saveWaist').addEventListener('click',saveWaist);
 $('saveProgram').addEventListener('click',saveProgram);
 $('newProgram').addEventListener('click',createProgram);
+$('createProgramConfirm').addEventListener('click',confirmCreateProgram);
+$('cancelNewProgram').addEventListener('click',()=>$('newProgramForm').classList.add('hidden'));
 $('programSelect').addEventListener('change',e=>switchProgram(e.target.value));
 
 db.auth.onAuthStateChange((_event,session)=>{
@@ -628,6 +805,9 @@ db.auth.getSession().then(({data,error})=>{
   if (error) throw error;
   return loadAccount(data.session);
 }).catch(e=>showStatus('authStatus',e.message,true));
+window.MomentumBuilderContext = { db, getUser:()=>user, getActiveProgram:()=>activeProgram };
 </script>
+<script src="guided-training-builder.js"></script>
+<script src="guided-nutrition-builder.js"></script>
 
 </body></html>
