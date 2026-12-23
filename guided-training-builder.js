@@ -160,6 +160,7 @@
     host.querySelectorAll('[data-add-exercise]').forEach(button => button.addEventListener('click', () => {
       const list = button.closest('[data-day-id]').querySelector('[data-exercises]');
       list.insertAdjacentHTML('beforeend', exerciseEditorRow({name:'',sets:3,reps:'8-12',duration_seconds:null,rest_seconds:60,notes:''}));
+      list.lastElementChild.querySelector('[data-remove-exercise]').addEventListener('click', event => event.currentTarget.closest('[data-exercise-row]').remove());
     }));
     host.querySelectorAll('[data-delete-day]').forEach(button => button.addEventListener('click', () => {
       if (confirm('Remove this workout day and all its exercises?')) button.closest('[data-day-id]').remove();
@@ -178,7 +179,11 @@
           <div data-exercises></div><div class="actions"><button class="danger" type="button" data-delete-day>Remove workout day</button></div>
         </section>`);
       const section = byId('gtEditorDays').lastElementChild;
-      section.querySelector('[data-add-exercise]').addEventListener('click', () => section.querySelector('[data-exercises]').insertAdjacentHTML('beforeend', exerciseEditorRow({name:'',sets:3,reps:'8-12',rest_seconds:60})));
+      section.querySelector('[data-add-exercise]').addEventListener('click', () => {
+        const list=section.querySelector('[data-exercises]');
+        list.insertAdjacentHTML('beforeend', exerciseEditorRow({name:'',sets:3,reps:'8-12',rest_seconds:60}));
+        list.lastElementChild.querySelector('[data-remove-exercise]').addEventListener('click', event => event.currentTarget.closest('[data-exercise-row]').remove());
+      });
       section.querySelector('[data-delete-day]').addEventListener('click', () => { if(confirm('Remove this workout day and all its exercises?')) section.remove(); });
     });
     byId('gtSaveEdits').addEventListener('click', () => savePlanEdits(plan.id, days, program));
@@ -202,6 +207,10 @@
     const status = byId('gtEditStatus');
     const button = byId('gtSaveEdits');
     if (!user || !program) return;
+    if (!byId('gtPlanName').value.trim()) {
+      status.textContent='Enter a plan name before saving.';
+      return;
+    }
     button.disabled = true;
     status.textContent = 'Saving changes…';
     try {
