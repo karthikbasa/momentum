@@ -209,6 +209,24 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
   .tab { padding:9px 11px; }
 }
 
+
+/* Compact sign-out placement on mobile */
+@media (max-width:820px){
+  #appShell > .actions:has(#signOut){
+    justify-content:flex-end!important;
+    margin:8px 2px 0;
+  }
+  #signOut{
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:0!important;
+    min-height:36px!important;
+    padding:7px 13px!important;
+    font-size:12px!important;
+    border-radius:8px!important;
+  }
+}
+
 </style>
 </head>
 <body><div class="wrap">
