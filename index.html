@@ -115,7 +115,7 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <div id="appShell" class="hidden">
 <header class="hero"><div><div class="eyebrow" id="heroEyebrow">Your fitness journey</div><h1>MOMENTUM</h1><p>Build consistency. Measure progress.</p><div class="sync" id="syncStatus">Signed in · private account</div></div><div class="hero-stat"><strong id="heroDay">Your journey</strong><span id="heroDate">Ready when you are</span></div></header>
 <div class="workspace-meta"><span class="live-dot"></span> Private workspace <span class="meta-divider">·</span> Your first program</div><div class="actions" style="justify-content:flex-end"><button class="secondary" id="signOut">Sign out</button></div>
-<nav><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Program & meal plan</button></nav>
+<nav><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="progress">Progress</button><button class="tab" data-tab="plan">Program & meal plan</button><button class="tab" data-tab="profile">My profile</button></nav>
 
 <section id="today"><div class="grid">
 <div class="card span-12"><div class="dayrow"><div><h2 style="margin-bottom:2px">Daily check-in</h2><div class="small">Choose the date you're logging.</div></div><input id="logDate" type="date"></div>
@@ -142,6 +142,21 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 <div class="card span-12" id="guidedTrainingBuilder"><div class="small">Loading guided training builder…</div></div>
 <div class="card span-6"><h2>Daily targets</h2><div class="field"><label>Calories</label><input id="targetCalories" placeholder="e.g. 2,000–2,150"></div><div class="field"><label>Protein</label><input id="targetProtein" placeholder="e.g. 150–165g"></div><div class="field"><label>Steps</label><input id="targetSteps" placeholder="e.g. 8–10k"></div><div class="field"><label>Sleep</label><input id="targetSleep" placeholder="e.g. 7–9h"></div></div>
 <div class="card span-12"><h2>Your data & connection</h2><p class="small">Your records are stored privately in your Supabase account. Daily check-ins, measurements and program details sync directly to your account.</p><div class="actions"><span class="small">Private cloud sync · Supabase</span></div><div class="small" id="dataStatus"></div></div>
+</div></section>
+<section id="profile" class="hidden"><div class="grid">
+<div class="card span-12"><div class="dayrow"><div><h2>My profile</h2><p class="small">Your personal details and fitness preferences. These are used to personalise nutrition and training recommendations.</p></div><span class="pill">Personal details</span></div>
+<div class="grid">
+<div class="span-6 field"><label for="profileDisplayName">Preferred name</label><input id="profileDisplayName"></div>
+<div class="span-6 field"><label for="profileBirthDate">Date of birth</label><input id="profileBirthDate" type="date"></div>
+<div class="span-4 field"><label for="profileSex">Sex</label><select id="profileSex"><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option><option value="prefer_not_to_say">Prefer not to say</option></select></div>
+<div class="span-4 field"><label for="profileHeight">Height (cm)</label><input id="profileHeight" type="number" min="120" max="230" step=".1"></div>
+<div class="span-4 field"><label for="profileCountry">Country</label><input id="profileCountry"></div>
+<div class="span-6 field"><label for="profileActivity">Activity level</label><select id="profileActivity"><option value="">Choose</option><option value="sedentary">Sedentary</option><option value="lightly_active">Lightly active</option><option value="moderately_active">Moderately active</option><option value="very_active">Very active</option><option value="extremely_active">Extremely active</option></select></div>
+<div class="span-6 field"><label for="profileDiet">Diet preference</label><select id="profileDiet"><option value="">Choose</option><option value="vegetarian">Vegetarian</option><option value="eggetarian">Eggetarian</option><option value="pescatarian">Pescatarian</option><option value="non_vegetarian">Non-vegetarian</option><option value="vegan">Vegan</option><option value="other">Other</option></select></div>
+</div>
+<div class="actions"><button class="primary" id="saveProfilePage">Save profile</button><span class="small" id="profileStatus" aria-live="polite"></span></div>
+</div>
+<div class="card span-12"><h2>About your recommendations</h2><p class="small">Your age is calculated from your date of birth. Current weight is taken from your latest measurement in the selected programme, falling back to its starting weight. Activity level and dietary preferences are saved to your account profile.</p></div>
 </div></section>
 <div class="footer">MOMENTUM · Build consistency. Measure progress.</div></div></div>
 
@@ -625,9 +640,46 @@ async function switchProgram(id) {
   if(error) console.warn(error.message);
   renderProgram(); window.dispatchEvent(new Event('momentum:program-ready')); await loadDaily($('logDate').value); await loadProgress();
 }
+
+async function loadProfilePage() {
+  if(!user) return;
+  const [{data:p,error:pe},{data:pr,error:pre}] = await Promise.all([
+    db.from('profiles').select('*').eq('id',user.id).single(),
+    db.from('user_preferences').select('*').eq('owner_id',user.id).maybeSingle()
+  ]);
+  if(pe) throw pe; if(pre) throw pre;
+  profile=p||{}; prefs=pr||{};
+  const draft=prefs.preferences_extra?.onboarding_draft||{};
+  $('profileDisplayName').value=profile.display_name||draft.display_name||'';
+  $('profileBirthDate').value=profile.birth_date||draft.birth_date||'';
+  $('profileSex').value=String(profile.sex||draft.sex||'').toLowerCase();
+  $('profileHeight').value=profile.height_cm??draft.height_cm??'';
+  $('profileCountry').value=profile.country||draft.country||'India';
+  $('profileActivity').value=prefs.activity_level||draft.activity_level||'';
+  $('profileDiet').value=prefs.diet_type||draft.diet_type||'';
+  $('profileStatus').textContent='';
+}
+async function saveProfilePage() {
+  if(!user) return;
+  const name=$('profileDisplayName').value.trim();
+  const height=$('profileHeight').value;
+  if(height && (Number(height)<120||Number(height)>230)) { showStatus('profileStatus','Height must be between 120 and 230 cm.',true); return; }
+  const profilePayload={display_name:name,birth_date:$('profileBirthDate').value||null,sex:$('profileSex').value||null,height_cm:height?Number(height):null,country:$('profileCountry').value.trim()||'India'};
+  const {error:pe}=await db.from('profiles').update(profilePayload).eq('id',user.id);
+  if(pe) { showStatus('profileStatus',pe.message,true); return; }
+  const prefPayload={...(prefs||{}),owner_id:user.id,activity_level:$('profileActivity').value||null,diet_type:$('profileDiet').value||null,
+    preferences_extra:{...((prefs&&prefs.preferences_extra)||{}),onboarding_draft:{...((prefs&&prefs.preferences_extra?.onboarding_draft)||{}),display_name:name,birth_date:profilePayload.birth_date,sex:profilePayload.sex,height_cm:profilePayload.height_cm,country:profilePayload.country,activity_level:$('profileActivity').value,diet_type:$('profileDiet').value}}};
+  const {error:pre}=await db.from('user_preferences').upsert(prefPayload,{onConflict:'owner_id'});
+  if(pre) { showStatus('profileStatus',pre.message,true); return; }
+  profile={...profile,...profilePayload}; prefs=prefPayload;
+  showStatus('profileStatus','Profile saved.');
+  window.dispatchEvent(new Event('momentum:profile-updated'));
+}
+
 function switchTab(id) {
   document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t.dataset.tab===id));
-  ['today','progress','plan'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
+  ['today','progress','plan','profile'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
+  if(id==='profile') loadProfilePage().catch(e=>showStatus('profileStatus',e.message,true));
 }
 async function initDashboard() {
   $('logDate').value=localDateString(); $('waistDate').value=localDateString(); $('newProgramStart').value=localDateString();
@@ -637,6 +689,7 @@ async function initDashboard() {
   document.querySelectorAll('[data-habit]').forEach(el=>el.addEventListener('change',()=>renderHabits(currentHabitData())));
 }
 document.querySelectorAll('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>switchTab(tab.dataset.tab)));
+$('saveProfilePage').addEventListener('click',saveProfilePage);
 $('logDate').addEventListener('change',()=>loadDaily($('logDate').value).catch(e=>showStatus('saveStatus',e.message,true)));
 $('saveDaily').addEventListener('click',saveDaily);
 $('saveWaist').addEventListener('click',saveWaist);
