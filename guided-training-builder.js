@@ -3,6 +3,10 @@
   const byId = id => document.getElementById(id);
   let templates = [];
   let selectedTemplate = null;
+  const context = () => window.MomentumBuilderContext || {};
+  const dbClient = () => context().db;
+  const currentUser = () => context().getUser?.();
+  const currentProgram = () => context().getActiveProgram?.();
 
   const styles = [
     ['strength','Strength training'],
@@ -39,7 +43,7 @@
   }
 
   async function loadTemplates() {
-    const { data, error } = await db.from('training_plan_templates')
+    const { data, error } = await dbClient().from('training_plan_templates')
       .select('id,name,description,template_data').eq('is_active', true).order('name');
     if (error) {
       byId('gtStatus').textContent = 'Could not load training templates: ' + error.message;
@@ -96,6 +100,8 @@
   }
 
   async function applyTemplate() {
+    const user = currentUser();
+    const activeProgram = currentProgram();
     if (!user || !activeProgram || !selectedTemplate) {
       byId('gtStatus').textContent = 'Sign in and select a programme first.';
       return;
@@ -104,7 +110,7 @@
     button.disabled = true;
     byId('gtStatus').textContent = 'Creating your programme-specific training plan…';
     try {
-      const { data: existing, error: lookupError } = await db.from('training_plans')
+      const { data: existing, error: lookupError } = await dbClient().from('training_plans')
         .select('id').eq('owner_id',user.id).eq('program_id',activeProgram.id).limit(1).maybeSingle();
       if (lookupError) throw lookupError;
       if (existing) throw new Error('This programme already has a structured training plan. Editing or replacing an existing plan will be added in the next builder step; your current plan has not been changed.');
@@ -116,7 +122,7 @@
       if (planError) throw planError;
       for (let i=0; i<(d.days || []).length; i++) {
         const day = d.days[i];
-        const { data: workout, error: dayError } = await db.from('workout_days').insert({
+        const { data: workout, error: dayError } = await dbClient().from('workout_days').insert({
           owner_id:user.id, program_id:activeProgram.id, training_plan_id:plan.id,
           name:day.name, day_of_week:day.day_of_week ?? null, session_type:day.session_type || 'training',
           duration_minutes:day.duration_minutes || d.session_minutes || 45,
@@ -130,7 +136,7 @@
           notes:ex.notes || '', sort_order:j+1
         }));
         if (rows.length) {
-          const { error: exerciseError } = await db.from('exercises').insert(rows);
+          const { error: exerciseError } = await dbClient().from('exercises').insert(rows);
           if (exerciseError) throw exerciseError;
         }
       }
