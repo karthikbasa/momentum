@@ -295,6 +295,7 @@
     } catch(error) { status.textContent='Could not save completely: '+(error.message||'Please try again.'); button.disabled=false; }
   }
 
+  window.addEventListener('momentum:profile-updated', () => loadProfileAndCalculate());
   window.addEventListener('momentum:program-ready', () => { loadProfileAndCalculate(); loadSaved().catch(e => { if ($('gnSaved')) $('gnSaved').innerHTML='<div class="notice">'+esc(e.message)+'</div>'; }); });
   document.addEventListener('DOMContentLoaded',mount);
   const wait=setInterval(() => { if ($('appShell') && !$('appShell').classList.contains('hidden')) { mount(); clearInterval(wait); } },300);
