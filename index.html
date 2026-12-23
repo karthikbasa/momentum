@@ -469,7 +469,9 @@ function updateProgramDay() {
   const start=new Date(`${activeProgram.start_date}T00:00:00`);
   const today=new Date(`${localDateString()}T00:00:00`);
   const day=Math.floor((today-start)/86400000)+1;
-  const ended=activeProgram.end_date && localDateString()>activeProgram.end_date;
+  const todayKey=localDateString();
+  const endKey=activeProgram.end_date ? String(activeProgram.end_date).slice(0,10) : null;
+  const ended=!!endKey && todayKey>endKey;
   $('heroDay').textContent=day<1?'Starts soon':ended?'Completed':`Day ${day}`;
   $('heroDate').textContent=activeProgram.name || 'Your current program';
   $('calendarTitle').textContent=activeProgram.name || 'Program calendar';
