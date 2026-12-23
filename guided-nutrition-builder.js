@@ -280,19 +280,11 @@
           owner_id:u.id,program_id:p.id,nutrition_plan_id:planId,
           name:section.querySelector('[data-meal-name]').value.trim()||'Meal',
           meal_type:section.querySelector('[data-meal-type]').value.trim()||'meal',
-          scheduled_time:section.querySelector('[data-meal-time]').value||null,sort_order:i+1
+          scheduled_time:section.querySelector('[data-meal-time]').value||null,
+          notes:section.querySelector('[data-meal-description]').value.trim(),
+          sort_order:i+1
         }).select('id').single();
         if(mealError) throw mealError;
-        const rows=[...section.querySelectorAll('[data-item]')].map((row,j)=>{
-          const val=sel=>row.querySelector(sel).value;
-          return {owner_id:u.id,program_id:p.id,meal_id:meal.id,
-            ingredient_name:val('[data-ing-name]').trim()||'Ingredient',
-            quantity:num(val('[data-ing-qty]')),unit:val('[data-ing-unit]').trim()||'serving',
-            calories:num(val('[data-calories]')),protein_g:num(val('[data-protein_g]')),
-            carbs_g:num(val('[data-carbs_g]')),fat_g:num(val('[data-fat_g]')),
-            fibre_g:num(val('[data-fibre_g]')),sort_order:j+1};
-        });
-        if(rows.length) { const {error}=await db().from('meal_items').insert(rows); if(error) throw error; }
       }
       editing=false;
       await loadSaved();
