@@ -158,11 +158,19 @@
   function renderView(p) {
     const host = $('gnSaved');
     const total = totals(currentItems);
+    const hasMeals = currentMeals.length > 0;
+    const displayed = hasMeals ? total : {
+      calories:currentPlan.daily_calorie_target,
+      protein_g:currentPlan.protein_target_g,
+      carbs_g:currentPlan.carbs_target_g,
+      fat_g:currentPlan.fat_target_g,
+      fibre_g:currentPlan.fibre_target_g
+    };
     host.innerHTML = `
       <div class="dayrow"><div><h2>Nutrition plan</h2><p class="small">Programme · ${esc(p.name)}</p></div><div class="actions"><button class="secondary" id="gnEdit">Edit plan</button><button class="secondary" id="gnChange">Change plan</button></div></div>
       <h3>${esc(currentPlan.name)}</h3><p class="small">${esc(currentPlan.description || '')}</p>
-      <div class="metric"><span>Daily plan totals (sum of listed meals)</span><b>${fmt(total.calories)} kcal</b><span>${macroLine(total)}</span></div>
-      ${currentMeals.map(m => { const its=currentItems.filter(i=>i.meal_id===m.id); return `<section class="meal"><div class="meal-head"><b>${esc(m.name)}</b><span class="pill">${esc(m.scheduled_time || m.meal_type || '')}</span></div><ul>${its.map(i=>`<li>${esc(i.ingredient_name)} · ${esc(i.quantity)} ${esc(i.unit)} — ${fmt(i.calories)} kcal, P ${fmt(i.protein_g)}g</li>`).join('')}</ul><p class="small">${macroLine(totals(its))}</p></section>`; }).join('')}`;
+      <div class="metric"><span>${hasMeals ? 'Daily meal totals' : 'Your daily nutrition targets'}</span><b>${displayed.calories ? fmt(displayed.calories)+' kcal' : '—'}</b><span>${macroLine(displayed)}</span></div>
+      ${hasMeals ? currentMeals.map(m => { const its=currentItems.filter(i=>i.meal_id===m.id); return `<section class="meal"><div class="meal-head"><b>${esc(m.name)}</b><span class="pill">${esc(m.scheduled_time || m.meal_type || '')}</span></div><ul>${its.map(i=>`<li>${esc(i.ingredient_name)} · ${esc(i.quantity)} ${esc(i.unit)} — ${fmt(i.calories)} kcal, P ${fmt(i.protein_g)}g</li>`).join('')}</ul><p class="small">${macroLine(totals(its))}</p></section>`; }).join('') : '<p class="small">No meals added yet. Your targets are saved; add meals whenever you are ready.</p>'}`;
     $('gnEdit').addEventListener('click', () => openEditor(currentPlan,currentMeals,currentItems));
     $('gnChange').addEventListener('click', () => {
       editing = true;
@@ -213,8 +221,16 @@
       <div class="actions"><button class="secondary" id="gnAddMeal">Add meal</button><button class="secondary" id="gnCancel">Cancel</button><button class="primary" id="gnSave">Save nutrition plan</button></div>
       <p class="small" id="gnEditStatus" aria-live="polite"></p>`;
     $('gnAddMeal').addEventListener('click', () => {
-      $('gnMeals').insertAdjacentHTML('beforeend',mealEditor({name:'New meal',meal_type:'meal'}));
-      wireMeal($('gnMeals').lastElementChild);
+      if ($('gnMealPicker')) { $('gnMealPicker').remove(); return; }
+      $('gnAddMeal').insertAdjacentHTML('afterend', `<div id="gnMealPicker" class="field" style="min-width:230px"><label for="gnMealChoice">Choose a meal</label><select id="gnMealChoice"><option value="">Select meal type</option><option value="Breakfast|08:00">Breakfast</option><option value="Morning snack|11:00">Morning snack</option><option value="Lunch|13:00">Lunch</option><option value="Pre-workout|16:00">Pre-workout</option><option value="Post-workout|18:00">Post-workout</option><option value="Dinner|19:30">Dinner</option><option value="Evening snack|21:00">Evening snack</option><option value="Custom meal|">Custom meal</option></select><button class="primary" type="button" id="gnAddChosenMeal">Add selected meal</button></div>`);
+      $('gnAddChosenMeal').addEventListener('click', () => {
+        const value=$('gnMealChoice').value;
+        if(!value) return;
+        const [name,time]=value.split('|');
+        $('gnMeals').insertAdjacentHTML('beforeend',mealEditor({name,meal_type:name.toLowerCase().replaceAll(' ','_'),scheduled_time:time}));
+        wireMeal($('gnMeals').lastElementChild);
+        $('gnMealPicker').remove();
+      });
     });
     $('gnMeals').querySelectorAll('[data-meal]').forEach(wireMeal);
     $('gnCancel').addEventListener('click', () => plan ? loadSaved() : (editing=false, $('gnSaved').innerHTML='', $('gnSetup').classList.remove('hidden')));
