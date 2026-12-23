@@ -182,17 +182,6 @@
     });
   }
 
-  function itemRow(item = {}) {
-    return `<div class="meal" data-item>
-      <div class="grid">
-        <div class="span-6 field"><label>Ingredient</label><input data-ing-name value="${esc(item.ingredient_name || '')}" placeholder="e.g. oats"></div>
-        <div class="span-3 field"><label>Quantity</label><input data-ing-qty type="number" min="0" step="any" value="${esc(item.quantity ?? '')}"></div>
-        <div class="span-3 field"><label>Unit</label><input data-ing-unit value="${esc(item.unit || 'g')}"></div>
-        ${[['calories','Calories'],['protein_g','Protein (g)'],['carbs_g','Carbs (g)'],['fat_g','Fat (g)'],['fibre_g','Fibre (g)']].map(([k,l])=>`<div class="span-4 field"><label>${l}</label><input data-${k} type="number" min="0" step="any" value="${esc(item[k] ?? 0)}"></div>`).join('')}
-      </div><button class="danger" type="button" data-remove-item>Remove ingredient</button>
-    </div>`;
-  }
-
   function mealEditor(meal = {}) {
     return `<section class="meal" data-meal>
       <div class="grid">
@@ -200,8 +189,7 @@
         <div class="span-3 field"><label>Meal type</label><input data-meal-type value="${esc(meal.meal_type || 'meal')}"></div>
         <div class="span-3 field"><label>Time</label><input data-meal-time type="time" value="${esc(meal.scheduled_time || '')}"></div>
       </div>
-      <div class="dayrow"><b>Ingredients</b><button class="secondary" type="button" data-add-item>Add ingredient</button></div>
-      <div data-items>${(meal.items || []).map(itemRow).join('')}</div>
+      <div class="field"><label>What will you eat?</label><textarea data-meal-description rows="2" placeholder="e.g. Oats pancakes with eggs and berries">${esc(meal.notes || meal.description || '')}</textarea></div>
       <button class="danger" type="button" data-remove-meal>Remove meal</button>
     </section>`;
   }
