@@ -103,18 +103,18 @@
   async function loadSavedPlan() {
     const user = currentUser();
     const program = currentProgram();
-    if (!user || !program || !byId('gtSavedPlan')) return;
+    if (!user || !program || !byId('gtSavedPlan')) return false;
     const { data: plan, error } = await dbClient().from('training_plans')
       .select('id,name,description,notes').eq('owner_id',user.id).eq('program_id',program.id)
       .limit(1).maybeSingle();
     if (error) {
       byId('gtSavedPlan').innerHTML = '<div class="notice">Could not load saved training plan: ' + esc(error.message) + '</div>';
-      return;
+      return false;
     }
     if (!plan) {
       byId('gtSavedPlan').innerHTML = '';
       byId('gtBuilderSetup').classList.remove('hidden');
-      return;
+      return true;
     }
     const { data: days, error: dayError } = await dbClient().from('workout_days')
       .select('id,name,session_type,duration_minutes,sort_order')
@@ -139,6 +139,7 @@
         <div class="meal"><div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(day.session_type || 'Training')} · ${esc(day.duration_minutes || '—')} min</span></div>
         <ul>${exercises.filter(ex=>ex.workout_day_id===day.id).map(ex=>`<li>${esc(ex.name)} · ${ex.sets ? esc(ex.sets)+' sets' : ''} ${esc(ex.reps || (ex.duration_seconds ? ex.duration_seconds+' sec' : ''))}</li>`).join('')}</ul></div>`).join('')}
       <p class="small">Your plan is stored independently for this programme. Plan editing and replacement controls are coming in the next step.</p>`;
+    return true;
   }
 
   async function applyTemplate() {
@@ -190,6 +191,7 @@
     }
   }
 
+  window.addEventListener('momentum:program-ready', () => { loadSavedPlan().catch(error => { if (byId('gtSavedPlan')) byId('gtSavedPlan').innerHTML = '<div class="notice">Could not load saved plan: ' + esc(error.message) + '</div>'; }); });
   document.addEventListener('DOMContentLoaded', mount);
   const originalInit = window.initDashboard;
   // initDashboard is a top-level lexical function in the parent page; mount once dashboard exists.
