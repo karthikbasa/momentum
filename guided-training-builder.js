@@ -125,17 +125,32 @@
     let exercises = [];
     if (dayIds.length) {
       const { data, error: exerciseError } = await dbClient().from('exercises')
-        .select('workout_day_id,name,sets,reps,duration_seconds,sort_order')
+        .select('id,workout_day_id,name,sets,reps,duration_seconds,rest_seconds,notes,sort_order')
         .eq('owner_id',user.id).eq('program_id',program.id).in('workout_day_id',dayIds)
         .order('sort_order');
       if (exerciseError) throw exerciseError;
       exercises = data || [];
     }
     byId('gtBuilderSetup').classList.add('hidden');
-    renderSavedPlanEditor(plan, days || [], exercises, program);
+    renderSavedPlanView(plan, days || [], exercises, program);
     return true;
   }
 
+
+  function renderSavedPlanView(plan, days, exercises, program) {
+    const host = byId('gtSavedPlan');
+    host.innerHTML = `
+      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><span class="pill">Saved</span></div>
+      <h3>${esc(plan.name)}</h3><p class="small">${esc(plan.description || '')}</p>
+      ${days.map(day => `
+        <section class="meal">
+          <div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(day.session_type || 'Training')} · ${esc(day.duration_minutes || '—')} min</span></div>
+          <ul>${exercises.filter(ex => ex.workout_day_id === day.id).map(ex => `<li>${esc(ex.name)} · ${ex.sets != null ? esc(ex.sets)+' sets' : ''} ${esc(ex.reps || (ex.duration_seconds ? ex.duration_seconds+' sec' : ''))}${ex.notes ? ' — '+esc(ex.notes) : ''}</li>`).join('')}</ul>
+        </section>`).join('')}
+      <div class="actions"><button class="secondary" type="button" id="gtEditPlan">Edit plan</button></div>
+      <p class="small">Your saved plan is programme-specific. Choose Edit plan when you want to make changes.</p>`;
+    byId('gtEditPlan').addEventListener('click', () => renderSavedPlanEditor(plan, days, exercises, program));
+  }
 
   function renderSavedPlanEditor(plan, days, exercises, program) {
     const host = byId('gtSavedPlan');
@@ -154,7 +169,7 @@
           <div data-exercises>${exercises.filter(ex=>ex.workout_day_id===day.id).map(ex=>exerciseEditorRow(ex)).join('')}</div>
           <div class="actions"><button class="danger" type="button" data-delete-day>Remove workout day</button></div>
         </section>`).join('')}</div>
-      <div class="actions"><button class="secondary" type="button" id="gtAddDay">Add workout day</button><button class="primary" type="button" id="gtSaveEdits">Save changes</button></div>
+      <div class="actions"><button class="secondary" type="button" id="gtCancelEdits">Cancel</button><button class="secondary" type="button" id="gtAddDay">Add workout day</button><button class="primary" type="button" id="gtSaveEdits">Save changes</button></div>
       <p class="small">Changes are saved to this programme only. Removing a day also removes its exercises.</p>
       <p class="small" id="gtEditStatus" aria-live="polite"></p>`;
     host.querySelectorAll('[data-add-exercise]').forEach(button => button.addEventListener('click', () => {
@@ -186,6 +201,7 @@
       });
       section.querySelector('[data-delete-day]').addEventListener('click', () => { if(confirm('Remove this workout day and all its exercises?')) section.remove(); });
     });
+    byId('gtCancelEdits').addEventListener('click', () => renderSavedPlanView(plan, days, exercises, program));
     byId('gtSaveEdits').addEventListener('click', () => savePlanEdits(plan.id, days, program));
   }
 
