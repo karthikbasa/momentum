@@ -22,6 +22,10 @@
     return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   }
 
+  function humanize(value) {
+    return String(value ?? '').replace(/[_-]+/g, ' ').replace(/\\b\\w/g, ch => ch.toUpperCase());
+  }
+
   function mount() {
     const host = byId('guidedTrainingBuilder');
     if (!host || host.dataset.mounted) return;
@@ -142,11 +146,11 @@
   function renderSavedPlanView(plan, days, exercises, program) {
     const host = byId('gtSavedPlan');
     host.innerHTML = `
-      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Saved to this programme · ${esc(program.name)}</p></div><div class="actions"><button class="secondary" type="button" id="gtEditPlan">Edit plan</button><button class="secondary" type="button" id="gtChangePlan">Change plan</button><span class="pill">Saved</span></div></div>
+      <div class="dayrow"><div><h2>Your training plan</h2><p class="small">Programme · ${esc(program.name)}</p></div><div class="actions"><button class="secondary" type="button" id="gtEditPlan">Edit plan</button><button class="secondary" type="button" id="gtChangePlan">Change plan</button></div></div>
       <h3>${esc(plan.name)}</h3><p class="small">${esc(plan.description || '')}</p>
       ${days.map(day => `
         <section class="meal">
-          <div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(day.session_type || 'Training')} · ${esc(day.duration_minutes || '—')} min</span></div>
+          <div class="meal-head"><b>${esc(day.name)}</b><span class="pill">${esc(humanize(day.session_type || 'Training'))} · ${esc(day.duration_minutes || '—')} min</span></div>
           <ul>${exercises.filter(ex => ex.workout_day_id === day.id).map(ex => `<li>${esc(ex.name)} · ${ex.sets != null ? esc(ex.sets)+' sets' : ''} ${esc(ex.reps || (ex.duration_seconds ? ex.duration_seconds+' sec' : ''))}${ex.notes ? ' — '+esc(ex.notes) : ''}</li>`).join('')}</ul>
         </section>`).join('')}
       <p class="small">Your saved plan is programme-specific. Edit its details or choose a different template when your routine changes.</p>`;
