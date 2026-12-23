@@ -201,6 +201,13 @@
       <div class="field"><label>Plan name</label><input id="gnName" value="${esc(plan?.name || template?.name || '')}" placeholder="e.g. High-protein nutrition plan"></div>
       <div class="field"><label>Description</label><textarea id="gnDescription">${esc(plan?.description || template?.description || '')}</textarea></div>
 
+      <div class="card" style="margin:16px 0">
+        <h3>Daily targets</h3>
+        <div class="grid">
+          ${[['daily_calorie_target','Calories'],['protein_target_g','Protein (g)'],['carbs_target_g','Carbs (g)'],['fat_target_g','Fat (g)'],['fibre_target_g','Fibre (g)']].map(([k,l])=>`<div class="span-4 field"><label>${l}</label><input id="gn-${k}" type="number" min="0" step="any" value="${esc(plan?.[k] ?? (targets ? ({daily_calorie_target:targets.calories,protein_target_g:targets.protein,carbs_target_g:targets.carbs,fat_target_g:targets.fat,fibre_target_g:targets.fibre}[k]) : ''))}"></div>`).join('')}
+        </div>
+        <p class="small">Suggested values are calculated from your profile and current weight. You can adjust them for this programme.</p>
+      </div>
       <div id="gnMeals">${sourceMeals.map(mealEditor).join('')}</div>
       <div class="actions"><button class="secondary" id="gnAddMeal">Add meal</button><button class="secondary" id="gnCancel">Cancel</button><button class="primary" id="gnSave">Save nutrition plan</button></div>
       <p class="small" id="gnEditStatus" aria-live="polite"></p>`;
@@ -233,11 +240,11 @@
     const sections=[...$('gnMeals').querySelectorAll('[data-meal]')];
     const payload = {
       name:$('gnName').value.trim(), description:$('gnDescription').value.trim(),
-      daily_calorie_target:calculatedTargets?.calories ?? existingPlan?.daily_calorie_target ?? null,
-      protein_target_g:calculatedTargets?.protein ?? existingPlan?.protein_target_g ?? null,
-      carbs_target_g:calculatedTargets?.carbs ?? existingPlan?.carbs_target_g ?? null,
-      fat_target_g:calculatedTargets?.fat ?? existingPlan?.fat_target_g ?? null,
-      fibre_target_g:calculatedTargets?.fibre ?? existingPlan?.fibre_target_g ?? null,
+      daily_calorie_target:num($('gn-daily_calorie_target').value)||null,
+      protein_target_g:num($('gn-protein_target_g').value)||null,
+      carbs_target_g:num($('gn-carbs_target_g').value)||null,
+      fat_target_g:num($('gn-fat_target_g').value)||null,
+      fibre_target_g:num($('gn-fibre_target_g').value)||null,
       updated_at:new Date().toISOString()
     };
     if (existingPlan && !confirm('Replace the current nutrition plan and its meals with these changes? This will remove the current meal list for this programme. Continue?')) return;
