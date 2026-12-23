@@ -157,9 +157,7 @@
 
   function renderView(p) {
     const host = $('gnSaved');
-    const total = totals(currentItems);
-    const hasMeals = currentMeals.length > 0;
-    const displayed = hasMeals ? total : {
+    const displayed = {
       calories:currentPlan.daily_calorie_target,
       protein_g:currentPlan.protein_target_g,
       carbs_g:currentPlan.carbs_target_g,
@@ -169,8 +167,8 @@
     host.innerHTML = `
       <div class="dayrow"><div><h2>Nutrition plan</h2><p class="small">Programme · ${esc(p.name)}</p></div><div class="actions"><button class="secondary" id="gnEdit">Edit plan</button><button class="secondary" id="gnChange">Change plan</button></div></div>
       <h3>${esc(currentPlan.name)}</h3><p class="small">${esc(currentPlan.description || '')}</p>
-      <div class="metric"><span>${hasMeals ? 'Daily meal totals' : 'Your daily nutrition targets'}</span><b>${displayed.calories ? fmt(displayed.calories)+' kcal' : '—'}</b><span>${macroLine(displayed)}</span></div>
-      ${hasMeals ? currentMeals.map(m => { const its=currentItems.filter(i=>i.meal_id===m.id); return `<section class="meal"><div class="meal-head"><b>${esc(m.name)}</b><span class="pill">${esc(m.scheduled_time || m.meal_type || '')}</span></div><ul>${its.map(i=>`<li>${esc(i.ingredient_name)} · ${esc(i.quantity)} ${esc(i.unit)} — ${fmt(i.calories)} kcal, P ${fmt(i.protein_g)}g</li>`).join('')}</ul><p class="small">${macroLine(totals(its))}</p></section>`; }).join('') : '<p class="small">No meals added yet. Your targets are saved; add meals whenever you are ready.</p>'}`;
+      <div class="metric"><span>Your daily nutrition targets</span><b>${displayed.calories ? fmt(displayed.calories)+' kcal' : 'Targets not set'}</b><span>${macroLine(displayed)}</span></div>
+      ${currentMeals.length ? currentMeals.map(m => `<section class="meal"><div class="meal-head"><b>${esc(m.name)}</b><span class="pill">${esc(m.scheduled_time || m.meal_type || '')}</span></div><p>${esc(m.notes || 'No meal description added.')}</p></section>`).join('') : '<p class="small">No meals added yet. Add meals whenever you are ready.</p>'}`;
     $('gnEdit').addEventListener('click', () => openEditor(currentPlan,currentMeals,currentItems));
     $('gnChange').addEventListener('click', () => {
       editing = true;
@@ -226,15 +224,8 @@
   }
 
   function wireMeal(section) {
-    section.querySelector('[data-add-item]').addEventListener('click', () => {
-      section.querySelector('[data-items]').insertAdjacentHTML('beforeend',itemRow());
-      wireItem(section.querySelector('[data-items]').lastElementChild);
-    });
-    section.querySelector('[data-remove-meal]').addEventListener('click', () => section.remove());
-    section.querySelectorAll('[data-item]').forEach(wireItem);
-  }
-  function wireItem(row) {
-    row.querySelector('[data-remove-item]').addEventListener('click', () => row.remove());
+    const removeButton = section.querySelector('[data-remove-meal]');
+    if (removeButton) removeButton.addEventListener('click', () => section.remove());
   }
 
   async function savePlan(existingPlan) {
