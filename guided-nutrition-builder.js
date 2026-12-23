@@ -177,6 +177,13 @@
       $('gnSetup').classList.remove('hidden');
       $('gnStatus').textContent = 'Choose a new template or start blank. Your current plan stays in place until you confirm replacement.';
       $('gnBlank').textContent = 'Replace with a blank plan';
+      $('gnBlank').insertAdjacentHTML('afterend', '<button class="secondary" type="button" id="gnCancelChange">Cancel</button>');
+      $('gnCancelChange').addEventListener('click', () => {
+        changingPlan = false;
+        editing = false;
+        $('gnBlank').textContent = 'Create a custom plan';
+        loadSaved();
+      });
     });
   }
 
