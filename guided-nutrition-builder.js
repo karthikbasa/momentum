@@ -61,13 +61,20 @@
     if (!u || !p) return;
     const [{data:profile,error:pe},{data:prefs,error:pre}] = await Promise.all([
       db().from('profiles').select('birth_date,sex,height_cm').eq('id',u.id).single(),
-      db().from('user_preferences').select('activity_level').eq('owner_id',u.id).maybeSingle()
+      db().from('user_preferences').select('activity_level,preferences_extra').eq('owner_id',u.id).maybeSingle()
     ]);
-    if (pe || pre) { $('gnCalculator').innerHTML='<div class="notice">Complete your profile details to calculate nutrition targets.</div>'; return; }
+    if (pe || pre) { $('gnCalculator').innerHTML='<div class="notice">Could not load your saved profile details. Please try refreshing.</div>'; return; }
+    const onboarding = prefs?.preferences_extra?.onboarding_draft || {};
+    const mergedProfile = {
+      birth_date:profile?.birth_date || onboarding.birth_date || null,
+      sex:profile?.sex || onboarding.sex || null,
+      height_cm:profile?.height_cm || (onboarding.height_cm ? Number(onboarding.height_cm) : null),
+      activity_level:prefs?.activity_level || onboarding.activity_level || null
+    };
     let weight = Number(p.starting_weight_kg || 0);
     const {data:latest,error:we} = await db().from('measurements').select('value,measured_on').eq('owner_id',u.id).eq('program_id',p.id).eq('metric','weight').order('measured_on',{ascending:false}).limit(1).maybeSingle();
     if (!we && latest?.value) weight=Number(latest.value);
-    nutritionProfile={...profile,activity_level:prefs?.activity_level,weight_kg:weight};
+    nutritionProfile={...mergedProfile,weight_kg:weight};
     renderCalculator();
   }
 
@@ -76,11 +83,8 @@
     const defaultGoal = String(program()?.primary_goal || '').toLowerCase().includes('muscle') ? 'lean_bulk' : 'fat_loss';
     host.innerHTML=`
       <div class="grid">
-        <div class="span-3 field"><label>Age</label><input id="gnCalcAge" type="number" min="18" max="100" value="${esc(nutritionProfile.birth_date ? Math.floor((Date.now()-new Date(nutritionProfile.birth_date+'T00:00:00').getTime())/31557600000) : '')}" placeholder="Years"></div>
-        <div class="span-3 field"><label>Sex</label><select id="gnCalcSex"><option value="">Choose</option><option value="female" ${String(nutritionProfile.sex||'').toLowerCase()==='female'?'selected':''}>Female</option><option value="male" ${String(nutritionProfile.sex||'').toLowerCase()==='male'?'selected':''}>Male</option></select></div>
-        <div class="span-3 field"><label>Height (cm)</label><input id="gnCalcHeight" type="number" min="120" max="230" value="${esc(nutritionProfile.height_cm || '')}" placeholder="cm"></div>
-        <div class="span-3 field"><label>Current weight (kg)</label><input id="gnCalcWeight" type="number" min="30" max="300" step=".1" value="${esc(nutritionProfile.weight_kg || '')}" placeholder="Enter weight"></div>
-        <div class="span-6 field"><label>Activity level</label><select id="gnCalcActivity">${[['sedentary','Sedentary'],['lightly_active','Lightly active'],['moderately_active','Moderately active'],['very_active','Very active'],['extremely_active','Extremely active']].map(([v,l])=>`<option value="${v}" ${nutritionProfile.activity_level===v?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="span-4 field"><label>Current weight (kg)</label><input id="gnCalcWeight" type="number" min="30" max="300" step=".1" value="${esc(nutritionProfile.weight_kg || '')}" placeholder="Enter weight"></div>
+        <div class="span-4 field"><label>Activity level</label><select id="gnCalcActivity">${[['sedentary','Sedentary'],['lightly_active','Lightly active'],['moderately_active','Moderately active'],['very_active','Very active'],['extremely_active','Extremely active']].map(([v,l])=>`<option value="${v}" ${nutritionProfile.activity_level===v?'selected':''}>${l}</option>`).join('')}</select></div>
         <div class="span-4 field"><label>Your goal</label><select id="gnCalcGoal">${[['fat_loss','Fat loss'],['maintenance','Maintain weight'],['recomposition','Body recomposition'],['lean_bulk','Lean muscle gain']].map(([v,l])=>`<option value="${v}" ${defaultGoal===v?'selected':''}>${l}</option>`).join('')}</select></div>
       </div>
       <p class="small">Age, sex and height come from your profile. Activity and current weight can be adjusted here.</p>
@@ -88,9 +92,6 @@
       <div id="gnCalcResult"></div>`;
     $('gnCalculate').addEventListener('click', () => {
       nutritionProfile.weight_kg=Number($('gnCalcWeight').value);
-      nutritionProfile.height_cm=Number($('gnCalcHeight').value);
-      nutritionProfile.age=Number($('gnCalcAge').value);
-      nutritionProfile.sex=$('gnCalcSex').value;
       nutritionProfile.activity_level=$('gnCalcActivity').value;
       calculatedTargets=calculateTargets(nutritionProfile,$('gnCalcGoal').value);
       const out=$('gnCalcResult');
