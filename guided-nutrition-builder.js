@@ -20,10 +20,77 @@
     const host = $('guidedNutritionBuilder');
     if (!host || host.dataset.mounted) return;
     host.dataset.mounted = 'true';
-    host.innerHTML = '<div id="gnSaved"></div><div id="gnSetup"><div class="dayrow"><div><h2>Build your nutrition plan</h2><p class="small">Choose a starting structure, then customise meals and ingredients.</p></div></div><div id="gnTemplates"></div><div class="actions"><button class="secondary" id="gnBlank">Start with a blank plan</button></div><p class="small" id="gnStatus" aria-live="polite"></p></div>';
+    host.innerHTML = '<div id="gnSaved"></div><div id="gnSetup"><div class="dayrow"><div><h2>Your nutrition targets</h2><p class="small">Estimate your energy needs and choose a goal before building meals.</p></div></div><div id="gnCalculator"></div><div class="dayrow" style="margin-top:20px"><h2>Build your meal plan</h2></div><div id="gnTemplates"></div><div class="actions"><button class="secondary" id="gnBlank">Create a custom plan</button></div><p class="small" id="gnStatus" aria-live="polite"></p></div>';
     $('gnBlank').addEventListener('click', () => openEditor(editing ? currentPlan : null, editing ? currentMeals : [], editing ? currentItems : []));
+    loadProfileAndCalculate();
     loadTemplates();
     loadSaved();
+  }
+
+
+  let nutritionProfile = null;
+  let calculatedTargets = null;
+
+  function calculateTargets(data, goal) {
+    const age = Math.floor((Date.now() - new Date(data.birth_date + 'T00:00:00').getTime()) / 31557600000);
+    const weight = Number(data.weight_kg), height = Number(data.height_cm);
+    if (!data.birth_date || !Number.isFinite(age) || age < 18 || age > 100 || !weight || !height || !data.sex || data.sex === 'prefer_not_to_say') return null;
+    const bmr = 10*weight + 6.25*height - 5*age + (data.sex === 'male' ? 5 : -161);
+    const activity = {sedentary:1.2,lightly_active:1.375,moderately_active:1.55,very_active:1.725,extremely_active:1.9}[data.activity_level] || 1.2;
+    const tdee = bmr * activity;
+    const adjustments = {fat_loss:-400,maintenance:0,recomposition:-100,lean_bulk:200};
+    const calories = Math.round((tdee + adjustments[goal])/50)*50;
+    const proteinFactor = goal === 'lean_bulk' || goal === 'recomposition' || goal === 'fat_loss' ? 1.8 : 1.6;
+    const protein = Math.round(weight*proteinFactor);
+    const fat = Math.round(weight*0.8);
+    const carbs = Math.max(0,Math.round((calories-protein*4-fat*9)/4));
+    return {age,bmr:Math.round(bmr),tdee:Math.round(tdee),calories,protein,fat,carbs,fibre:Math.round(calories/1000*14),goal};
+  }
+
+  async function loadProfileAndCalculate() {
+    const u=user(), p=program();
+    if (!u || !p) return;
+    const [{data:profile,error:pe},{data:prefs,error:pre}] = await Promise.all([
+      db().from('profiles').select('birth_date,sex,height_cm').eq('id',u.id).single(),
+      db().from('user_preferences').select('activity_level').eq('owner_id',u.id).maybeSingle()
+    ]);
+    if (pe || pre) { $('gnCalculator').innerHTML='<div class="notice">Complete your profile details to calculate nutrition targets.</div>'; return; }
+    let weight = Number(p.starting_weight_kg || 0);
+    const {data:latest,error:we} = await db().from('measurements').select('value,measured_on').eq('owner_id',u.id).eq('program_id',p.id).eq('metric','weight').order('measured_on',{ascending:false}).limit(1).maybeSingle();
+    if (!we && latest?.value) weight=Number(latest.value);
+    nutritionProfile={...profile,activity_level:prefs?.activity_level,weight_kg:weight};
+    renderCalculator();
+  }
+
+  function renderCalculator() {
+    const host=$('gnCalculator');
+    const defaultGoal = String(program()?.primary_goal || '').toLowerCase().includes('muscle') ? 'lean_bulk' : 'fat_loss';
+    host.innerHTML=`
+      <div class="grid">
+        <div class="span-4 field"><label>Current weight (kg)</label><input id="gnCalcWeight" type="number" min="30" max="300" step=".1" value="${esc(nutritionProfile.weight_kg || '')}" placeholder="Enter weight"></div>
+        <div class="span-4 field"><label>Activity level</label><select id="gnCalcActivity">${[['sedentary','Sedentary'],['lightly_active','Lightly active'],['moderately_active','Moderately active'],['very_active','Very active'],['extremely_active','Extremely active']].map(([v,l])=>`<option value="${v}" ${nutritionProfile.activity_level===v?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="span-4 field"><label>Your goal</label><select id="gnCalcGoal">${[['fat_loss','Fat loss'],['maintenance','Maintain weight'],['recomposition','Body recomposition'],['lean_bulk','Lean muscle gain']].map(([v,l])=>`<option value="${v}" ${defaultGoal===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      </div>
+      <p class="small">Age, sex and height come from your profile. Activity and current weight can be adjusted here.</p>
+      <div class="actions"><button class="primary" id="gnCalculate">Calculate my targets</button></div>
+      <div id="gnCalcResult"></div>`;
+    $('gnCalculate').addEventListener('click', () => {
+      nutritionProfile.weight_kg=Number($('gnCalcWeight').value);
+      nutritionProfile.activity_level=$('gnCalcActivity').value;
+      calculatedTargets=calculateTargets(nutritionProfile,$('gnCalcGoal').value);
+      const out=$('gnCalcResult');
+      if(!calculatedTargets) { out.innerHTML='<div class="notice">Please add a valid date of birth, sex, height and current weight to your profile. Nutrition estimates are intended for adults aged 18–100.</div>'; return; }
+      const t=calculatedTargets;
+      out.innerHTML=`
+        <div class="grid" style="margin-top:14px">
+          <div class="span-4 metric"><span>Estimated maintenance</span><b>${t.tdee.toLocaleString()} kcal</b><span>TDEE estimate</span></div>
+          <div class="span-4 metric"><span>Suggested daily intake</span><b>${t.calories.toLocaleString()} kcal</b><span>${$('gnCalcGoal').selectedOptions[0].textContent}</span></div>
+          <div class="span-4 metric"><span>Estimated BMR</span><b>${t.bmr.toLocaleString()} kcal</b><span>Resting energy estimate</span></div>
+        </div>
+        <div class="meal"><b>Suggested daily macros</b><p class="small">Protein ${t.protein}g · Carbs ${t.carbs}g · Fat ${t.fat}g · Fibre ${t.fibre}g</p><button class="primary" id="gnUseTargets">Use these targets in my meal plan</button></div>
+        <p class="small">These are estimates, not medical advice. Actual energy needs vary; review progress over 2–3 weeks and adjust gradually. If pregnant, breastfeeding, under 18, or managing a medical condition, seek individual guidance rather than using these default targets.</p>`;
+      $('gnUseTargets').addEventListener('click', () => openEditor(null,[],[],null,t));
+    });
   }
 
   async function loadTemplates() {
@@ -115,7 +182,7 @@
     </section>`;
   }
 
-  function openEditor(plan, meals, items, template = null) {
+  function openEditor(plan, meals, items, template = null, targets = null) {
     const host = $('gnSaved');
     const p = program();
     let sourceMeals = template?.template_data?.meals || (meals.length ? meals.map(m => ({...m,items:items.filter(i=>i.meal_id===m.id)})) : []);
@@ -124,7 +191,7 @@
       <div class="field"><label>Plan name</label><input id="gnName" value="${esc(plan?.name || template?.name || '')}" placeholder="e.g. High-protein nutrition plan"></div>
       <div class="field"><label>Description</label><textarea id="gnDescription">${esc(plan?.description || template?.description || '')}</textarea></div>
       <div class="grid">
-        ${[['daily_calorie_target','Daily calorie target'],['protein_target_g','Protein target (g)'],['carbs_target_g','Carbs target (g)'],['fat_target_g','Fat target (g)'],['fibre_target_g','Fibre target (g)']].map(([k,l])=>`<div class="span-4 field"><label>${l}</label><input id="gn-${k}" type="number" min="0" step="any" value="${esc(plan?.[k] ?? '')}"></div>`).join('')}
+        ${[['daily_calorie_target','Daily calorie target'],['protein_target_g','Protein target (g)'],['carbs_target_g','Carbs target (g)'],['fat_target_g','Fat target (g)'],['fibre_target_g','Fibre target (g)']].map(([k,l])=>`<div class="span-4 field"><label>${l}</label><input id="gn-${k}" type="number" min="0" step="any" value="${esc(plan?.[k] ?? (targets ? ({daily_calorie_target:targets.calories,protein_target_g:targets.protein,carbs_target_g:targets.carbs,fat_target_g:targets.fat,fibre_target_g:targets.fibre}[k]) : ''))}"></div>`).join('')}
       </div>
       <div id="gnMeals">${sourceMeals.map(mealEditor).join('')}</div>
       <div class="actions"><button class="secondary" id="gnAddMeal">Add meal</button><button class="secondary" id="gnCancel">Cancel</button><button class="primary" id="gnSave">Save nutrition plan</button></div>
@@ -212,7 +279,7 @@
     } catch(error) { status.textContent='Could not save completely: '+(error.message||'Please try again.'); button.disabled=false; }
   }
 
-  window.addEventListener('momentum:program-ready', () => loadSaved().catch(e => { if ($('gnSaved')) $('gnSaved').innerHTML='<div class="notice">'+esc(e.message)+'</div>'; }));
+  window.addEventListener('momentum:program-ready', () => { loadProfileAndCalculate(); loadSaved().catch(e => { if ($('gnSaved')) $('gnSaved').innerHTML='<div class="notice">'+esc(e.message)+'</div>'; }); });
   document.addEventListener('DOMContentLoaded',mount);
   const wait=setInterval(() => { if ($('appShell') && !$('appShell').classList.contains('hidden')) { mount(); clearInterval(wait); } },300);
 })();
