@@ -36,7 +36,8 @@
     const weight = Number(data.weight_kg), height = Number(data.height_cm);
     if (!data.birth_date || !Number.isFinite(age) || age < 18 || age > 100 || !weight || !height || !data.sex || data.sex === 'prefer_not_to_say') return null;
     const bmr = 10*weight + 6.25*height - 5*age + (data.sex === 'male' ? 5 : -161);
-    const activity = {sedentary:1.2,lightly_active:1.375,moderately_active:1.55,very_active:1.725,extremely_active:1.9}[data.activity_level] || 1.2;
+    const activity = {sedentary:1.2,lightly_active:1.375,moderately_active:1.55,very_active:1.725,extremely_active:1.9}[data.activity_level];
+    if (!activity) return null;
     const tdee = bmr * activity;
     const adjustments = {fat_loss:-400,maintenance:0,recomposition:-100,lean_bulk:200};
     const calories = Math.round((tdee + adjustments[goal])/50)*50;
@@ -79,7 +80,7 @@
       nutritionProfile.activity_level=$('gnCalcActivity').value;
       calculatedTargets=calculateTargets(nutritionProfile,$('gnCalcGoal').value);
       const out=$('gnCalcResult');
-      if(!calculatedTargets) { out.innerHTML='<div class="notice">Please add a valid date of birth, sex, height and current weight to your profile. Nutrition estimates are intended for adults aged 18–100.</div>'; return; }
+      if(!calculatedTargets) { out.innerHTML='<div class="notice">Please provide a valid date of birth, sex, height, current weight and activity level. Nutrition estimates are intended for adults aged 18–100.</div>'; return; }
       const t=calculatedTargets;
       out.innerHTML=`
         <div class="grid" style="margin-top:14px">
