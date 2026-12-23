@@ -10,6 +10,7 @@
   let currentMeals = [];
   let currentItems = [];
   let editing = false;
+  let changingPlan = false;
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const num = value => Number(value || 0);
@@ -20,7 +21,7 @@
     if (!host || host.dataset.mounted) return;
     host.dataset.mounted = 'true';
     host.innerHTML = '<div id="gnSaved"></div><div id="gnSetup"><div class="dayrow"><div><h2>Build your nutrition plan</h2><p class="small">Choose a starting structure, then customise meals and ingredients.</p></div></div><div id="gnTemplates"></div><div class="actions"><button class="secondary" id="gnBlank">Start with a blank plan</button></div><p class="small" id="gnStatus" aria-live="polite"></p></div>';
-    $('gnBlank').addEventListener('click', () => openEditor(null, [], []));
+    $('gnBlank').addEventListener('click', () => openEditor(editing ? currentPlan : null, editing ? currentMeals : [], editing ? currentItems : []));
     loadTemplates();
     loadSaved();
   }
@@ -38,7 +39,7 @@
     if (!t) return;
     const meals = t.template_data?.meals || [];
     $('gnStatus').innerHTML = `<div class="card"><h3>${esc(t.name)}</h3><p class="small">${esc(t.description || '')}</p>${meals.map(m => `<div class="meal"><b>${esc(m.name)}</b><ul>${(m.items || []).map(i => `<li>${esc(i.ingredient_name)} · ${esc(i.quantity)} ${esc(i.unit)}</li>`).join('')}</ul></div>`).join('')}<button class="primary" id="gnUseTemplate">Use this template</button></div>`;
-    $('gnUseTemplate').addEventListener('click', () => openEditor(t, [], []));
+    $('gnUseTemplate').addEventListener('click', () => openEditor(changingPlan ? currentPlan : null, changingPlan ? currentMeals : [], changingPlan ? currentItems : [], t));
   }
 
   async function loadSaved() {
@@ -46,7 +47,7 @@
     if (!u || !p || !$('gnSaved')) return;
     const {data:plan,error} = await db().from('nutrition_plans').select('*').eq('owner_id',u.id).eq('program_id',p.id).limit(1).maybeSingle();
     if (error) { $('gnSaved').innerHTML = '<div class="notice">Could not load nutrition plan: '+esc(error.message)+'</div>'; return; }
-    if (!plan) { currentPlan = null; $('gnSaved').innerHTML = ''; $('gnSetup').classList.remove('hidden'); return; }
+    if (!plan) { currentPlan = null; currentMeals=[]; currentItems=[]; editing=false; changingPlan=false; $('gnSaved').innerHTML = ''; $('gnSetup').classList.remove('hidden'); return; }
     const {data:meals,error:me} = await db().from('meals').select('*').eq('owner_id',u.id).eq('program_id',p.id).eq('nutrition_plan_id',plan.id).order('sort_order');
     if (me) throw me;
     const ids = (meals || []).map(m => m.id);
@@ -82,6 +83,7 @@
     $('gnEdit').addEventListener('click', () => openEditor(currentPlan,currentMeals,currentItems));
     $('gnChange').addEventListener('click', () => {
       editing = true;
+      changingPlan = true;
       $('gnSaved').innerHTML = '';
       $('gnSetup').classList.remove('hidden');
       $('gnStatus').textContent = 'Choose a new template or start blank. Your current plan stays in place until you confirm replacement.';
@@ -113,11 +115,10 @@
     </section>`;
   }
 
-  function openEditor(plan, meals, items) {
+  function openEditor(plan, meals, items, template = null) {
     const host = $('gnSaved');
     const p = program();
-    const template = templates.find(t => t.id === plan?.template_id);
-    let sourceMeals = meals.length ? meals.map(m => ({...m,items:items.filter(i=>i.meal_id===m.id)})) : (template?.template_data?.meals || []);
+    let sourceMeals = template?.template_data?.meals || (meals.length ? meals.map(m => ({...m,items:items.filter(i=>i.meal_id===m.id)})) : []);
     host.innerHTML = `
       <div class="dayrow"><div><h2>${plan ? 'Edit nutrition plan' : 'Create nutrition plan'}</h2><p class="small">Programme · ${esc(p?.name || '')}</p></div></div>
       <div class="field"><label>Plan name</label><input id="gnName" value="${esc(plan?.name || template?.name || '')}" placeholder="e.g. High-protein nutrition plan"></div>
