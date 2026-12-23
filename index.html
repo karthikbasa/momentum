@@ -135,6 +135,7 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
 
 <section id="plan" class="hidden"><div class="grid">
 <div class="card span-12"><h2>Programs</h2><div class="dayrow"><div class="field" style="min-width:240px;flex:1"><label>Current program</label><select id="programSelect"></select></div><div class="actions"><button class="secondary" id="newProgram">+ New program</button><button class="secondary" id="saveProgram">Save program changes</button></div></div>
+<div id="newProgramForm" class="notice hidden" style="margin-top:12px"><div class="grid"><div class="span-6 field"><label for="newProgramName">Program name</label><input id="newProgramName" value="My First Program" placeholder="My First Program"></div><div class="span-3 field"><label for="newProgramStart">Start date</label><input type="date" id="newProgramStart"></div><div class="span-3 field"><label for="newProgramEnd">End date (optional)</label><input type="date" id="newProgramEnd"></div></div><div class="actions"><button class="primary" id="createProgramConfirm">Create program</button><button class="secondary" id="cancelNewProgram">Cancel</button></div></div>
 <div class="grid" style="margin-top:8px"><div class="span-6 field"><label>Program name</label><input id="programName" placeholder="e.g. Waist Deletion 2.0"></div><div class="span-3 field"><label>Start date</label><input type="date" id="programStart"></div><div class="span-3 field"><label>End date (optional)</label><input type="date" id="programEnd"></div></div>
 <p class="small">A program can have a fixed end date or be open-ended. Take a break between programs by leaving a gap between their dates. Your previous program's logs and plan remain saved.</p></div>
 <div class="card span-12"><h2>Editable meal plan</h2><p class="small">Write your meals in plain text. This plan belongs only to the selected program.</p><textarea id="mealPlan" rows="16"></textarea></div>
@@ -162,6 +163,8 @@ const steps = [
     ['country','Country','text','India',false]
   ]},
   { title:'Your primary goal', subtitle:'Choose the main outcome you want your first program to focus on.', fields:[
+    ['program_name','Program name','text','My First Program',true],
+    ['program_start_date','Program start date','date','',true],
     ['primary_goal','Primary fitness goal','select',['','Fat loss','Build muscle','Improve strength','Improve fitness / endurance','Build consistency','General health','Other'],true],
     ['target_weight_kg','Target weight (kg)','number','Optional',false]
   ]},
@@ -288,8 +291,8 @@ async function completeOnboarding() {
     const { error:prefError } = await db.from('user_preferences').upsert(prefPayload,{onConflict:'owner_id'});
     if (prefError) throw prefError;
     const { data:program, error:programError } = await db.from('programs').insert({
-      name:`${draft.primary_goal} program`,
-      start_date:new Date().toISOString().slice(0,10),
+      name:(draft.program_name||'My First Program').trim(),
+      start_date:draft.program_start_date||localDateString(),
       primary_goal:draft.primary_goal,
       starting_weight_kg:null,
       target_weight_kg:draft.target_weight_kg ? Number(draft.target_weight_kg) : null,
@@ -465,8 +468,9 @@ function updateProgramDay() {
   if(!activeProgram) return;
   const start=new Date(`${activeProgram.start_date}T00:00:00`);
   const today=new Date(`${localDateString()}T00:00:00`);
-  const day=Math.max(1,Math.floor((today-start)/86400000)+1);
-  $('heroDay').textContent=`Day ${day}`;
+  const day=Math.floor((today-start)/86400000)+1;
+  const ended=activeProgram.end_date && localDateString()>activeProgram.end_date;
+  $('heroDay').textContent=day<1?'Starts soon':ended?'Completed':`Day ${day}`;
   $('heroDate').textContent=activeProgram.name || 'Your current program';
   $('calendarTitle').textContent=activeProgram.name || 'Program calendar';
   $('challengeRange').textContent=`${activeProgram.start_date}${activeProgram.end_date?' — '+activeProgram.end_date:' — Ongoing'}`;
@@ -481,6 +485,13 @@ function currentHabitData() {
   const out={};
   document.querySelectorAll('[data-habit]').forEach(el=>out[el.dataset.habit]=el.checked);
   return out;
+}
+async function upsertMeasurement(metric,date,value,unit) {
+  if(value==null || value==='' || !Number.isFinite(Number(value)) || Number(value)<=0) return;
+  const {data:existing,error:findError}=await db.from('measurements').select('id').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric',metric).eq('measured_on',date).limit(1).maybeSingle();
+  if(findError) throw findError;
+  const result=existing ? await db.from('measurements').update({value:Number(value),unit}).eq('id',existing.id).eq('owner_id',user.id) : await db.from('measurements').insert({owner_id:user.id,program_id:activeProgram.id,measured_on:date,metric,value:Number(value),unit});
+  if(result.error) throw result.error;
 }
 async function loadDaily(date) {
   if(!activeProgram) return;
@@ -518,6 +529,7 @@ async function saveDaily() {
       owner_id:user.id,program_id:activeProgram.id,log_date:date,data
     },{onConflict:'owner_id,program_id,log_date'});
     if(error) throw error;
+    await upsertMeasurement('weight',date,data.weight,'kg');
     showStatus('saveStatus','Saved securely to your account.');
     await loadProgress();
   } catch(e) { showStatus('saveStatus',e.message,true); }
@@ -525,38 +537,40 @@ async function saveDaily() {
 }
 async function loadProgress() {
   if(!activeProgram) return;
-  const [{data:logs,error:le},{data:measurements,error:me}]=await Promise.all([
-    db.from('daily_logs').select('id,log_date,data').eq('owner_id',user.id).eq('program_id',activeProgram.id).order('log_date',{ascending:true}),
+  const {data:logs,error:le}=await db.from('daily_logs').select('id,log_date,data').eq('owner_id',user.id).eq('program_id',activeProgram.id).order('log_date',{ascending:true});
+  if(le) throw le;
+  dailyRows=logs||[];
+  // Backfill legacy weight values from daily logs, without duplicating an existing measurement for the same date.
+  for(const row of dailyRows) if(Number(row.data?.weight)>0) await upsertMeasurement('weight',row.log_date,row.data.weight,'kg');
+  const [{data:weights,error:we},{data:waists,error:me}]=await Promise.all([
+    db.from('measurements').select('id,measured_on,value,unit').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric','weight').order('measured_on',{ascending:true}),
     db.from('measurements').select('id,measured_on,value,unit').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('metric','waist').order('measured_on',{ascending:false})
   ]);
-  if(le) throw le; if(me) throw me;
-  dailyRows=logs||[];
-  const weights=dailyRows.filter(r=>Number(r.data?.weight)>0);
-  const first=weights[0],last=weights[weights.length-1];
-  setTarget('startWeight',first?`${first.data.weight} kg`:'—');
-  setTarget('latestWeight',last?`${last.data.weight} kg`:'—');
-  $('weightChange').textContent=first&&last?`Change: ${(Number(last.data.weight)-Number(first.data.weight)).toFixed(1)} kg since first logged weight.`:'Log your morning weight to see your trend.';
+  if(we) throw we; if(me) throw me;
+  const first=weights?.[0],last=weights?.[weights.length-1];
+  setTarget('startWeight',first?`${first.value} kg`:'—');
+  setTarget('latestWeight',last?`${last.value} kg`:'—');
+  $('weightChange').textContent=first&&last?`Change: ${(Number(last.value)-Number(first.value)).toFixed(1)} kg since first logged weight.`:'Log your morning weight to see your trend.';
   $('logTable').innerHTML=dailyRows.slice(-14).reverse().map(r=>{
     const d=r.data||{}, habits=HABIT_KEYS.filter(k=>d.habits?.[k]).length;
     return `<tr><td>${r.log_date}</td><td>${d.weight??'—'}</td><td>${d.steps??'—'}</td><td>${d.sleep??'—'}</td><td>${safeText(d.training)||'—'}</td><td>${habits}/7</td></tr>`;
   }).join('') || '<tr><td colspan="6" class="muted">No daily logs yet.</td></tr>';
-  $('waistHistory').innerHTML=measurements?.length?measurements.slice(0,8).map(m=>`${m.measured_on}: <b>${m.value} ${m.unit||'in'}</b>`).join('<br>'):'No waist measurements yet.';
-  const start=new Date(`${activeProgram.start_date}T00:00:00`);
-  const count=Math.min(60,Math.max(1,Math.floor((new Date(`${localDateString()}T00:00:00`)-start)/86400000)+1));
-  $('dayGrid').innerHTML=Array.from({length:count},(_,i)=>{
+  $('waistHistory').innerHTML=waists?.length?waists.slice(0,8).map(m=>`${m.measured_on}: <b>${m.value} ${m.unit||'in'}</b>`).join('<br>'):'No waist measurements yet.';
+  const start=new Date(`${activeProgram.start_date}T00:00:00`), today=new Date(`${localDateString()}T00:00:00`);
+  const end=activeProgram.end_date?new Date(`${activeProgram.end_date}T00:00:00`):null;
+  const lastDay=end&&end<today?end:today, count=Math.max(0,Math.min(60,Math.floor((lastDay-start)/86400000)+1));
+  $('dayGrid').innerHTML=count?Array.from({length:count},(_,i)=>{
     const date=new Date(start); date.setDate(start.getDate()+i);
     const key=localDateString(date), done=dailyRows.some(r=>r.log_date===key && r.data?.habits && HABIT_KEYS.some(k=>r.data.habits[k]));
     return `<button class="daydot ${done?'done':''} ${key===localDateString()?'current':''}" data-day="${key}" title="${key}">${i+1}</button>`;
-  }).join('');
+  }).join(''):'<p class="small">Your program calendar begins on the selected start date.</p>';
   document.querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>{ $('logDate').value=b.dataset.day; switchTab('today'); loadDaily(b.dataset.day).catch(e=>showStatus('saveStatus',e.message,true)); }));
 }
 async function saveWaist() {
   const date=$('waistDate').value, value=Number($('waistValue').value);
   if(!date||!value||value<=0) { $('waistHistory').textContent='Enter a valid date and waist measurement.'; return; }
-  const {error}=await db.from('measurements').insert({
-    owner_id:user.id,program_id:activeProgram.id,measured_on:date,metric:'waist',value,unit:'in'
-  });
-  if(error) { $('waistHistory').textContent=error.message; return; }
+  try { await upsertMeasurement('waist',date,value,'in'); }
+  catch(error) { $('waistHistory').textContent=error.message; return; }
   setField('waistValue',''); await loadProgress(); await loadDaily($('logDate').value);
 }
 async function saveProgram() {
@@ -568,14 +582,16 @@ async function saveProgram() {
     sleep:$('targetSleep').value.trim()
   };
   const payload={
-    name:$('programName').value.trim()||'My program',
+    name:$('programName').value.trim(),
     start_date:$('programStart').value,
     end_date:$('programEnd').value||null,
     meal_plan:$('mealPlan').value,
     training_plan:$('trainingPlan').value,
     targets
   };
+  if(!payload.name) { $('dataStatus').textContent='Enter a program name.'; return; }
   if(!payload.start_date) { $('dataStatus').textContent='A start date is required.'; return; }
+  if(payload.end_date && payload.end_date<payload.start_date) { $('dataStatus').textContent='End date cannot be before the start date.'; return; }
   const {data,error}=await db.from('programs').update(payload).eq('id',activeProgram.id).eq('owner_id',user.id).select('*').single();
   if(error) { $('dataStatus').textContent=error.message; return; }
   activeProgram=data;
@@ -583,17 +599,23 @@ async function saveProgram() {
   renderProgramSelect(); renderProgram();
   $('dataStatus').textContent='Program changes saved.';
 }
-async function createProgram() {
-  const name=prompt('Name your new program:');
-  if(!name?.trim()) return;
-  const {data,error}=await db.from('programs').insert({
-    owner_id:user.id,name:name.trim(),start_date:localDateString(),status:'active'
-  }).select('*').single();
+function createProgram() {
+  $('newProgramStart').value=localDateString(); $('newProgramEnd').value=''; $('newProgramName').value='My First Program';
+  $('newProgramForm').classList.remove('hidden'); $('newProgramName').focus();
+}
+async function confirmCreateProgram() {
+  const name=$('newProgramName').value.trim(), start_date=$('newProgramStart').value, end_date=$('newProgramEnd').value||null;
+  if(!name) { $('dataStatus').textContent='Enter a program name.'; return; }
+  if(!start_date) { $('dataStatus').textContent='Choose a start date.'; return; }
+  if(end_date && end_date<start_date) { $('dataStatus').textContent='End date cannot be before the start date.'; return; }
+  const {data,error}=await db.from('programs').insert({owner_id:user.id,name,start_date,end_date,status:'active'}).select('*').single();
   if(error) { $('dataStatus').textContent=error.message; return; }
   activeProgram=data; accountPrograms.push(data);
-  await db.from('user_settings').upsert({owner_id:user.id,active_program_id:data.id},{onConflict:'owner_id'});
+  const {error:settingsError}=await db.from('user_settings').upsert({owner_id:user.id,active_program_id:data.id},{onConflict:'owner_id'});
+  if(settingsError) console.warn(settingsError.message);
+  $('newProgramForm').classList.add('hidden');
   renderProgramSelect(); renderProgram(); await loadDaily($('logDate').value); await loadProgress();
-  $('dataStatus').textContent='New program created.';
+  $('dataStatus').textContent='New program created and selected.';
 }
 async function switchProgram(id) {
   const chosen=accountPrograms.find(p=>p.id===id); if(!chosen) return;
@@ -607,7 +629,7 @@ function switchTab(id) {
   ['today','progress','plan'].forEach(k=>$(k).classList.toggle('hidden',k!==id));
 }
 async function initDashboard() {
-  $('logDate').value=localDateString(); $('waistDate').value=localDateString();
+  $('logDate').value=localDateString(); $('waistDate').value=localDateString(); $('newProgramStart').value=localDateString();
   await loadPrograms();
   await loadDaily($('logDate').value);
   await loadProgress();
@@ -619,6 +641,8 @@ $('saveDaily').addEventListener('click',saveDaily);
 $('saveWaist').addEventListener('click',saveWaist);
 $('saveProgram').addEventListener('click',saveProgram);
 $('newProgram').addEventListener('click',createProgram);
+$('createProgramConfirm').addEventListener('click',confirmCreateProgram);
+$('cancelNewProgram').addEventListener('click',()=>$('newProgramForm').classList.add('hidden'));
 $('programSelect').addEventListener('change',e=>switchProgram(e.target.value));
 
 db.auth.onAuthStateChange((_event,session)=>{
