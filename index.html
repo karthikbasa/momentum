@@ -94,6 +94,65 @@ button.primary,button.secondary,button.danger{border-radius:9px;padding:10px 14p
  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+
+/* Mobile-first usability refinements */
+@media (max-width:700px){
+  html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
+  body{font-size:15px}
+  .wrap{width:100%;padding:12px 10px 34px}
+  .hero{border-radius:14px;padding:17px;gap:12px}
+  .hero h1{font-size:25px}
+  .hero p{font-size:13px}
+  .hero-stat{min-width:0}
+  .workspace-meta{margin:13px 2px 6px;flex-wrap:wrap}
+  nav{position:sticky;top:0;z-index:20;background:var(--bg);margin:10px -10px 14px;padding:8px 10px;border-bottom:1px solid var(--line);gap:6px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;padding:10px 13px;min-height:42px;font-size:13px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:11px}
+  .grid>.span-12,.grid>.span-8,.grid>.span-6,.grid>.span-4{grid-column:1/-1;min-width:0}
+  .card{min-width:0;padding:15px;border-radius:13px}
+  .card h2{font-size:16px}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .metric{min-width:0;padding:11px}
+  .metric b{font-size:19px;overflow-wrap:anywhere}
+  .metric span{overflow-wrap:anywhere}
+  .dayrow{align-items:flex-start;gap:9px}
+  .dayrow>*{min-width:0}
+  .dayrow input[type=date]{width:100%;max-width:100%}
+  .field{min-width:0;width:100%}
+  .field input,.field select,.field textarea{width:100%;min-width:0}
+  input,select,textarea{font-size:16px;min-height:44px;padding:10px 12px}
+  textarea{min-height:96px}
+  input[type=number]{width:100%}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:20px;flex:0 0 auto}
+  .check{align-items:center;min-height:42px;margin:8px 0}
+  .meal{padding:12px}
+  .meal-head{align-items:flex-start;flex-wrap:wrap}
+  .actions{width:100%;gap:8px}
+  .actions button{min-height:44px}
+  .actions button.primary,.actions button.secondary,.actions button.danger{flex:1 1 auto}
+  #saveDaily,#saveWaist,#createProgramConfirm{width:100%;min-height:46px}
+  #today .card:first-child{padding:15px}
+  #today .span-8{min-height:0}
+  #today .span-4 .metric{margin-bottom:10px!important}
+  .daygrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+  .daydot{min-height:38px;padding:8px 1px;font-size:12px}
+  .trend-chart{min-height:120px}
+  table{min-width:560px}
+  .auth-card,.onboarding-card{width:calc(100% - 20px);margin:18px auto;padding:19px}
+  .onboarding-card .actions{display:grid;grid-template-columns:1fr 1fr}
+  .onboarding-card .actions #nextStep{grid-column:1/-1;grid-row:1}
+  .onboarding-card .actions #backStep{grid-column:1;grid-row:2}
+  .onboarding-card .actions #skipStep{grid-column:2;grid-row:2}
+}
+@media(max-width:380px){
+  .wrap{padding-left:8px;padding-right:8px}
+  .metrics{gap:6px}
+  .metric{padding:9px}
+  .metric b{font-size:17px}
+  .tab{padding:9px 11px}
+}
+
 </style>
 </head>
 <body><div class="wrap">
