@@ -10,7 +10,7 @@
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{border:1px solid var(--line);background:#fff;color:var(--muted);padding:9px 14px;border-radius:999px;cursor:pointer;font-weight:650}.tab.active{background:var(--green);color:#fff;border-color:var(--green)}
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:18px;box-shadow:var(--shadow)}.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-6{grid-column:span 6}.span-4{grid-column:span 4}.card h2{font-size:17px;margin:0 0 12px}.card h3{font-size:14px;margin:0 0 7px}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{background:#f7faf7;border:1px solid var(--line);border-radius:13px;padding:13px}.metric b{display:block;font-size:23px;line-height:1.25}.metric span{font-size:11px;color:var(--muted)}
 .progress{height:9px;background:#e8eee9;border-radius:99px;overflow:hidden}.progress>i{display:block;height:100%;background:#26865d;border-radius:99px;width:0;transition:width .2s}
-.dayrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dayrow input[type=date]{max-width:170px}.meal{border:1px solid var(--line);border-radius:13px;padding:13px;margin:10px 0}.meal-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.meal ul{padding-left:20px;margin:8px 0;color:#46534c}.meal li{margin:2px 0}.check{display:flex;align-items:flex-start;gap:9px;margin:7px 0}.check input{accent-color:var(--green);width:17px;height:17px;margin-top:3px}.pill{font-size:11px;padding:4px 8px;border-radius:99px;background:var(--green2);color:var(--green);font-weight:700}
+.dayrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dayrow input[type=date]{max-width:170px}.meal{border:1px solid var(--line);border-radius:13px;padding:13px;margin:10px 0}.meal-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.meal-category{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#fff}.meal-category-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.meal-category-head h3{margin:0;font-size:14px}.meal-category-head p{margin:3px 0 0}.meal-category .field{margin:10px 0 0}.meal-category .field select{width:100%}.meal ul{padding-left:20px;margin:8px 0;color:#46534c}.meal li{margin:2px 0}.check{display:flex;align-items:flex-start;gap:9px;margin:7px 0}.check input{accent-color:var(--green);width:17px;height:17px;margin-top:3px}.pill{font-size:11px;padding:4px 8px;border-radius:99px;background:var(--green2);color:var(--green);font-weight:700}
 input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid #ccd8cf;border-radius:9px;padding:9px 10px;max-width:100%}input[type=number]{width:115px}input[type=date]{padding:8px}textarea{width:100%;min-height:90px;resize:vertical}
 button.primary,button.secondary,button.danger{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}.primary{background:var(--green);color:#fff}.secondary{background:#edf3ee;color:var(--green)}.danger{background:#fbeceb;color:#9a3932}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:650}
@@ -646,25 +646,83 @@ async function upsertMeasurement(metric,date,value,unit) {
 let currentMealAdherence = {};
 let currentAdherenceMeals = [];
 async function loadMealAdherence(date, saved={}) {
-  currentMealAdherence = {...(saved || {})};
+  const legacySaved = {...(saved || {})};
+  currentMealAdherence = {};
   const host=$('mealAdherenceList');
   if(!activeProgram) { host.innerHTML='<p class="small">Select a programme to see its meals.</p>'; return; }
   const {data:plan,error:pe}=await db.from('nutrition_plans').select('id').eq('owner_id',user.id).eq('program_id',activeProgram.id).limit(1).maybeSingle();
   if(pe) throw pe;
   if(!plan) { currentAdherenceMeals=[]; host.innerHTML='<p class="small">Create a nutrition plan to start tracking meal adherence.</p>'; return; }
-  const {data:meals,error}=await db.from('meals').select('id,name,meal_type,scheduled_time').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('nutrition_plan_id',plan.id).order('sort_order');
+  const {data:meals,error}=await db.from('meals').select('id,name,meal_type,scheduled_time,variation_label,sort_order').eq('owner_id',user.id).eq('program_id',activeProgram.id).eq('nutrition_plan_id',plan.id).order('sort_order');
   if(error) throw error;
   currentAdherenceMeals=meals||[];
   if(!currentAdherenceMeals.length) { host.innerHTML='<p class="small">No meals have been added to this programme yet.</p>'; return; }
-  host.innerHTML=currentAdherenceMeals.map(meal=>{
-    const savedStatus=currentMealAdherence[meal.id]?.status || '';
-    const time=meal.scheduled_time ? meal.scheduled_time.slice(0,5) : '';
-    return `<div class="meal"><div class="meal-head"><div><b>${safeText(meal.name)}</b>${time?`<span class="small"> · ${time}</span>`:''}</div><select data-meal-adherence="${meal.id}" aria-label="Adherence for ${safeText(meal.name)}"><option value="">Not logged</option><option value="followed" ${savedStatus==='followed'?'selected':''}>Followed</option><option value="partially_followed" ${savedStatus==='partially_followed'?'selected':''}>Partially followed</option><option value="skipped" ${savedStatus==='skipped'?'selected':''}>Skipped</option></select></div></div>`;
+
+  const groups = ['breakfast','lunch','dinner'].map(type=>({
+    type,
+    meals: currentAdherenceMeals.filter(meal=>(meal.meal_type||'other').toLowerCase()===type)
+  })).filter(group=>group.meals.length);
+  const labels = {breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner'};
+  const statusOptions = (status)=>`
+    <option value="" ${!status?'selected':''}>Not logged</option>
+    <option value="followed" ${status==='followed'?'selected':''}>Followed</option>
+    <option value="partially_followed" ${status==='partially_followed'?'selected':''}>Partially followed</option>
+    <option value="skipped" ${status==='skipped'?'selected':''}>Skipped</option>`;
+
+  host.innerHTML=groups.map(group=>{
+    const savedGroup=legacySaved[group.type];
+    const legacyMeal=group.meals.find(meal=>legacySaved[meal.id]?.status);
+    const selectedId=(savedGroup?.meal_id && group.meals.some(meal=>meal.id===savedGroup.meal_id))
+      ? savedGroup.meal_id
+      : (legacyMeal?.id || group.meals[0].id);
+    const selectedMeal=group.meals.find(meal=>meal.id===selectedId);
+    const savedStatus=savedGroup?.meal_id===selectedId
+      ? (savedGroup.status||'')
+      : (legacySaved[selectedId]?.status||'');
+    currentMealAdherence[group.type]={
+      meal_id:selectedMeal.id,
+      name:selectedMeal.name,
+      status:savedStatus
+    };
+    const options=group.meals.map(meal=>`<option value="${meal.id}" ${meal.id===selectedId?'selected':''}>${safeText(meal.variation_label||meal.name)}</option>`).join('');
+    const time=selectedMeal.scheduled_time ? selectedMeal.scheduled_time.slice(0,5) : '';
+    return `
+      <section class="meal-category">
+        <div class="meal-category-head">
+          <div><h3>${labels[group.type]||safeText(group.type)}</h3><p class="small">${group.meals.length} meal option${group.meals.length===1?'':'s'} · choose what you ate</p></div>
+          ${time?`<span class="pill">${time}</span>`:''}
+        </div>
+        <div class="field">
+          <label for="meal-choice-${group.type}">Meal choice</label>
+          <select id="meal-choice-${group.type}" data-meal-choice="${group.type}">${options}</select>
+        </div>
+        <div class="field">
+          <label for="meal-status-${group.type}">Adherence</label>
+          <select id="meal-status-${group.type}" data-meal-status="${group.type}">${statusOptions(savedStatus)}</select>
+        </div>
+      </section>`;
   }).join('');
-  host.querySelectorAll('[data-meal-adherence]').forEach(select=>select.addEventListener('change',()=>{
-    const meal=currentAdherenceMeals.find(m=>m.id===select.dataset.mealAdherence);
-    if(select.value) currentMealAdherence[meal.id]={status:select.value,name:meal.name};
-    else delete currentMealAdherence[meal.id];
+
+  host.querySelectorAll('[data-meal-choice]').forEach(select=>select.addEventListener('change',()=>{
+    const type=select.dataset.mealChoice;
+    const meal=currentAdherenceMeals.find(item=>item.id===select.value);
+    if(!meal) return;
+    const previous=currentMealAdherence[type]||{};
+    currentMealAdherence[type]={meal_id:meal.id,name:meal.name,status:previous.status||''};
+    const time=meal.scheduled_time ? meal.scheduled_time.slice(0,5) : '';
+    const timePill=select.closest('.meal-category').querySelector('.meal-category-head .pill');
+    if(timePill) timePill.textContent=time;
+    else if(time) {
+      const pill=document.createElement('span');
+      pill.className='pill';
+      pill.textContent=time;
+      select.closest('.meal-category').querySelector('.meal-category-head').appendChild(pill);
+    }
+  }));
+  host.querySelectorAll('[data-meal-status]').forEach(select=>select.addEventListener('change',()=>{
+    const type=select.dataset.mealStatus;
+    const previous=currentMealAdherence[type]||{};
+    currentMealAdherence[type]={...previous,status:select.value};
   }));
 }
 async function loadDaily(date) {
