@@ -165,10 +165,11 @@
       fibre_g:currentPlan.fibre_target_g
     };
     host.innerHTML = `
-      <div class="dayrow"><div><h2>Nutrition plan</h2><p class="small">Programme · ${esc(p.name)}</p></div><div class="actions"><button class="secondary" id="gnEdit">Edit plan</button><button class="secondary" id="gnChange">Change plan</button></div></div>
+      <div class="dayrow"><div><h2>Nutrition plan</h2><p class="small">Programme · ${esc(p.name)}</p></div><div class="actions"><button class="secondary" id="gnAddOptions">Add meal options</button><button class="secondary" id="gnEdit">Edit plan</button><button class="secondary" id="gnChange">Change plan</button></div></div>
       <h3>${esc(currentPlan.name)}</h3><p class="small">${esc(currentPlan.description || '')}</p>
       <div class="metric"><span>Your daily nutrition targets</span><b>${displayed.calories ? fmt(displayed.calories)+' kcal' : 'Targets not set'}</b><span>${macroLine(displayed)}</span></div>
       ${currentMeals.length ? currentMeals.map(m => `<section class="meal"><div class="meal-head"><b>${esc(m.name)}</b><span class="pill">${esc(m.scheduled_time || m.meal_type || '')}</span></div><p>${esc(m.notes || 'No meal description added.')}</p></section>`).join('') : '<p class="small">No meals added yet. Add meals whenever you are ready.</p>'}`;
+    $('gnAddOptions').addEventListener('click', () => openAddMeals());
     $('gnEdit').addEventListener('click', () => openEditor(currentPlan,currentMeals,currentItems));
     $('gnChange').addEventListener('click', () => {
       editing = true;
@@ -233,6 +234,50 @@
     $('gnMeals').querySelectorAll('[data-meal]').forEach(wireMeal);
     $('gnCancel').addEventListener('click', () => plan ? loadSaved() : (editing=false, $('gnSaved').innerHTML='', $('gnSetup').classList.remove('hidden')));
     $('gnSave').addEventListener('click', () => savePlan(plan));
+  }
+
+  function openAddMeals() {
+    const host=$('gnSaved');
+    host.innerHTML = `
+      <div class="dayrow"><div><h2>Add meal options</h2><p class="small">Add meals to the existing plan without replacing current options or changing their IDs.</p></div></div>
+      <div id="gnMeals">
+        ${mealEditor({name:'Chicken curry, rice & beans palya',meal_type:'lunch',scheduled_time:'13:00',notes:'200g raw chicken breast, cooked as curry; 1 cup cooked rice; 250ml beans palya.'})}
+        ${mealEditor({name:'Chicken curry, rice & beans palya',meal_type:'dinner',scheduled_time:'20:00',notes:'200g raw chicken breast, cooked as curry; 1 cup cooked rice; 250ml beans palya.'})}
+      </div>
+      <div class="actions"><button class="secondary" id="gnAddAnother">Add another meal</button><button class="secondary" id="gnCancelAdd">Cancel</button><button class="primary" id="gnSaveAdd">Save new options</button></div>
+      <p class="small" id="gnAddStatus" aria-live="polite"></p>`;
+    $('gnMeals').querySelectorAll('[data-meal]').forEach(wireMeal);
+    $('gnAddAnother').addEventListener('click', () => {
+      $('gnMeals').insertAdjacentHTML('beforeend',mealEditor({name:'Meal',meal_type:'lunch'}));
+      wireMeal($('gnMeals').lastElementChild);
+    });
+    $('gnCancelAdd').addEventListener('click', () => loadSaved());
+    $('gnSaveAdd').addEventListener('click', async () => {
+      const status=$('gnAddStatus'), button=$('gnSaveAdd'), u=user(), p=program();
+      const sections=[...$('gnMeals').querySelectorAll('[data-meal]')];
+      if(!u || !p || !currentPlan) return;
+      if(!sections.length) { status.textContent='Add at least one meal option.'; return; }
+      button.disabled=true; status.textContent='Adding meal options…';
+      try {
+        let nextSort=Math.max(0,...currentMeals.map(m=>Number(m.sort_order)||0));
+        for(const section of sections) {
+          const mealType=section.querySelector('[data-meal-type]').value.trim().toLowerCase()||'meal';
+          const {error}=await db().from('meals').insert({
+            owner_id:u.id,program_id:p.id,nutrition_plan_id:currentPlan.id,
+            name:section.querySelector('[data-meal-name]').value.trim()||'Meal',
+            meal_type:mealType,
+            scheduled_time:section.querySelector('[data-meal-time]').value||null,
+            notes:section.querySelector('[data-meal-description]').value.trim(),
+            sort_order:++nextSort
+          });
+          if(error) throw error;
+        }
+        await loadSaved();
+      } catch(error) {
+        status.textContent='Could not add all meal options: '+(error.message||'Please try again.');
+        button.disabled=false;
+      }
+    });
   }
 
   function wireMeal(section) {
